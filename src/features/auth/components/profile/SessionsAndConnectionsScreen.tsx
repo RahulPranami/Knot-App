@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 
 import { extractThrownClerkError } from '../authShared';
+import { knotTheme } from '@/lib/theme';
 import { ProfileShell } from './ProfileShell';
 import { profileStyles } from './profileStyles';
 
@@ -119,7 +120,7 @@ export function SessionsAndConnectionsScreen() {
         <View style={profileStyles.itemRow}>
           <Text style={profileStyles.sectionTitle}>Active devices</Text>
           <Pressable disabled={isLoading || isBusy} onPress={refreshSessions}>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: '#111827' }}>Refresh</Text>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: knotTheme.plumDeep }}>Refresh</Text>
           </Pressable>
         </View>
 

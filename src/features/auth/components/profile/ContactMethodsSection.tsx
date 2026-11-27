@@ -4,6 +4,7 @@ import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 
 import { OtpCodeInput } from '../OtpCodeInput';
 import { extractThrownClerkError } from '../authShared';
+import { knotTheme } from '@/lib/theme';
 import { ProfileShell } from './ProfileShell';
 import { profileStyles } from './profileStyles';
 
@@ -271,7 +272,7 @@ export function ContactMethodsSection({ mode }: ContactMethodsSectionProps) {
           autoCapitalize="none"
           keyboardType={isEmail ? 'email-address' : 'phone-pad'}
           placeholder={isEmail ? 'name@example.com' : '+15551234567'}
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={knotTheme.textMuted}
           value={newValue}
           onChangeText={setNewValue}
         />

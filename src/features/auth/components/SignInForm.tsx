@@ -3,6 +3,7 @@ import { type Href, Link, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
+import { knotTheme } from '@/lib/theme';
 import { AuthScreenShell } from './AuthScreenShell';
 import { OtpCodeInput } from './OtpCodeInput';
 import { authStyles, getClerkErrorMessage } from './authShared';
@@ -151,7 +152,7 @@ export function SignInForm() {
             autoComplete="email"
             keyboardType="email-address"
             placeholder="Enter email"
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={knotTheme.textMuted}
             value={emailAddress}
             onChangeText={setEmailAddress}
           />
@@ -226,7 +227,7 @@ export function SignInForm() {
             style={authStyles.input}
             autoComplete="new-password"
             placeholder="New password"
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={knotTheme.textMuted}
             secureTextEntry
             value={newPassword}
             onChangeText={setNewPassword}
@@ -257,7 +258,7 @@ export function SignInForm() {
           autoComplete="email"
           keyboardType="email-address"
           placeholder="Enter email"
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={knotTheme.textMuted}
           value={emailAddress}
           onChangeText={setEmailAddress}
         />
@@ -266,7 +267,7 @@ export function SignInForm() {
           style={authStyles.input}
           autoComplete="password"
           placeholder="Enter password"
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={knotTheme.textMuted}
           secureTextEntry
           value={password}
           onChangeText={setPassword}

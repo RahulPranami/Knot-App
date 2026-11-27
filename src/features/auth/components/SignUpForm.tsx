@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { KnotIcon } from '@/components/KnotIcon';
+import { knotTheme } from '@/lib/theme';
 import { AuthScreenShell } from './AuthScreenShell';
 import { OtpCodeInput } from './OtpCodeInput';
 import { authStyles, getClerkErrorMessage } from './authShared';
@@ -280,7 +281,7 @@ export function SignUpForm() {
             style={authStyles.input}
             autoComplete="given-name"
             placeholder="First name"
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={knotTheme.textMuted}
             value={firstName}
             onChangeText={setFirstName}
           />
@@ -291,7 +292,7 @@ export function SignUpForm() {
             style={authStyles.input}
             autoComplete="family-name"
             placeholder="Last name"
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={knotTheme.textMuted}
             value={lastName}
             onChangeText={setLastName}
           />
@@ -303,7 +304,7 @@ export function SignUpForm() {
             autoCapitalize="none"
             autoComplete="username"
             placeholder="Username"
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={knotTheme.textMuted}
             value={username}
             onChangeText={setUsername}
           />
@@ -315,7 +316,7 @@ export function SignUpForm() {
             keyboardType="phone-pad"
             autoComplete="tel"
             placeholder="Phone number (e.g. +15551234567)"
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={knotTheme.textMuted}
             value={phoneNumber}
             onChangeText={setPhoneNumber}
           />
@@ -355,7 +356,7 @@ export function SignUpForm() {
         autoComplete="email"
         keyboardType="email-address"
         placeholder="Enter email"
-        placeholderTextColor="#9CA3AF"
+        placeholderTextColor={knotTheme.textMuted}
         value={emailAddress}
         onChangeText={setEmailAddress}
       />
@@ -364,7 +365,7 @@ export function SignUpForm() {
         style={authStyles.input}
         autoComplete="new-password"
         placeholder="Enter password"
-        placeholderTextColor="#9CA3AF"
+        placeholderTextColor={knotTheme.textMuted}
         secureTextEntry
         value={password}
         onChangeText={setPassword}

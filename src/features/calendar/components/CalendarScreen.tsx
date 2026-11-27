@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Calendar from 'expo-calendar';
 import { useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,13 +16,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppTabHeader } from '@/components/AppTabHeader';
 import { KnotBottomSheet } from '@/components/KnotBottomSheet';
 import { KnotIcon } from '@/components/KnotIcon';
+import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import {
   formatSupabaseError,
   useCoupleConnection,
 } from '@/features/couple/api/useCoupleConnection';
 import { PartnerLinkingCard } from '@/features/couple/components/PartnerLinkingCard';
 import { useSupabaseClient } from '@/lib/supabase';
-import { knotTheme } from '@/lib/theme';
+import { knotHitSlop, knotTabularNumbers, knotTheme } from '@/lib/theme';
 import { type CalendarEventType, useCoupleEvents } from '../api/useCoupleEvents';
 
 const EVENT_TYPES: { id: CalendarEventType; label: string }[] = [
@@ -426,7 +426,7 @@ export function CalendarScreen() {
             </View>
 
             {listQuery.isLoading ? (
-              <ActivityIndicator size="small" color={knotTheme.plum} />
+              <KnotSkeletonCard lines={2} />
             ) : events.length === 0 ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyTitle}>No events yet</Text>
@@ -439,13 +439,15 @@ export function CalendarScreen() {
                 const isMine = item.created_by === userId;
                 return (
                   <View key={item.id} style={styles.eventCard}>
-                    <View style={[styles.colorStripe, { backgroundColor: item.color }]} />
                     <View style={styles.eventContent}>
                       <View style={styles.eventHeader}>
-                        <Text style={styles.eventDate}>
-                          {item.event_date}
-                          {item.all_day ? ' · All day' : item.start_time ? ` · ${item.start_time}` : ''}
-                        </Text>
+                        <View style={styles.iconRow}>
+                          <View style={[styles.eventTypeDot, { backgroundColor: item.color }]} />
+                          <Text style={styles.eventDate}>
+                            {item.event_date}
+                            {item.all_day ? ' · All day' : item.start_time ? ` · ${item.start_time}` : ''}
+                          </Text>
+                        </View>
                         <Text style={styles.ownerBadge}>{isMine ? 'You' : partnerName}</Text>
                       </View>
                       <Text style={styles.eventTitle}>{item.title}</Text>
@@ -457,12 +459,16 @@ export function CalendarScreen() {
                       ) : null}
                       <View style={styles.modeSwitchRow}>
                         <Pressable
+                          hitSlop={knotHitSlop}
+                          accessibilityRole="button"
                           style={styles.filterChip}
                           onPress={() => void exportToPhoneCalendar(item)}>
                           <Text style={styles.filterText}>Add to phone</Text>
                         </Pressable>
                         {isMine ? (
                           <Pressable
+                            hitSlop={knotHitSlop}
+                            accessibilityRole="button"
                             style={styles.deleteChip}
                             onPress={() => void deleteEvent.mutateAsync(item.id)}>
                             <Text style={styles.deleteText}>Remove</Text>
@@ -621,10 +627,12 @@ const styles = StyleSheet.create({
     color: knotTheme.surface,
   },
   addButton: {
-    backgroundColor: knotTheme.coral,
+    backgroundColor: knotTheme.coralButton,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
+    minHeight: 42,
+    justifyContent: 'center',
   },
   addButtonText: {
     color: knotTheme.surface,
@@ -649,15 +657,16 @@ const styles = StyleSheet.create({
     color: knotTheme.textSecondary,
   },
   eventCard: {
-    flexDirection: 'row',
     backgroundColor: knotTheme.surface,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: knotTheme.border,
     overflow: 'hidden',
   },
-  colorStripe: {
-    width: 6,
+  eventTypeDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   eventContent: {
     flex: 1,
@@ -821,9 +830,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   monthNavBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
     backgroundColor: knotTheme.surfaceMuted,
   },
   monthNavText: {
@@ -852,7 +865,9 @@ const styles = StyleSheet.create({
   },
   dayCell: {
     width: '14.28%',
+    minHeight: 40,
     alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 6,
     borderRadius: 8,
     gap: 2,
@@ -861,6 +876,7 @@ const styles = StyleSheet.create({
     backgroundColor: knotTheme.plum,
   },
   dayText: {
+    ...knotTabularNumbers,
     fontSize: 13,
     fontWeight: '600',
     color: knotTheme.textPrimary,

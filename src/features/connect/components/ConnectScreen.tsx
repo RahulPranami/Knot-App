@@ -1,7 +1,6 @@
 import { useAuth } from '@clerk/expo';
 import { useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,12 +11,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppTabHeader } from '@/components/AppTabHeader';
 import { KnotIcon, type KnotIconName } from '@/components/KnotIcon';
+import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import {
   formatSupabaseError,
   useCoupleConnection,
 } from '@/features/couple/api/useCoupleConnection';
 import { PartnerLinkingCard } from '@/features/couple/components/PartnerLinkingCard';
-import { knotTheme } from '@/lib/theme';
+import { knotHitSlop, knotTheme } from '@/lib/theme';
 import { useDailyConnection } from '../api/useDailyConnection';
 
 const PET_ACTIONS: {
@@ -77,7 +77,7 @@ export function ConnectScreen() {
     setPetFeedback(null);
     try {
       await interactPet.mutateAsync(action);
-      setPetFeedback(`${petName} loved that!`);
+      setPetFeedback(`${petName} is happy now.`);
     } catch (err) {
       setPetFeedback(formatSupabaseError(err, 'Could not log pet care.'));
     }
@@ -101,19 +101,26 @@ export function ConnectScreen() {
               return (
                 <Pressable
                   key={item.id}
-                  style={[styles.petChip, done && styles.petChipDone]}
+                  hitSlop={knotHitSlop}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: done, disabled: done || interactPet.isPending }}
+                  style={({ pressed }) => [
+                    styles.petChip,
+                    done && styles.petChipDone,
+                    pressed && !done && { transform: [{ scale: 0.97 }] },
+                  ]}
                   disabled={done || interactPet.isPending}
                   onPress={() => void handlePetAction(item.id)}>
                   <KnotIcon
                     name={item.icon}
                     size={15}
-                    color={done ? knotTheme.coral : knotTheme.plumDeep}
+                    color={done ? knotTheme.coralInk : knotTheme.plumDeep}
                     filled={done}
                   />
                   <Text style={[styles.petChipText, done && styles.petChipDoneText]}>
                     {item.label}
                   </Text>
-                  {done ? <KnotIcon name="check" size={14} color={knotTheme.coral} /> : null}
+                  {done ? <KnotIcon name="check" size={14} color={knotTheme.coralInk} /> : null}
                 </Pressable>
               );
             })}
@@ -142,7 +149,7 @@ export function ConnectScreen() {
           </ScrollView>
 
           {historyQuery.isLoading ? (
-            <ActivityIndicator size="small" color={knotTheme.plum} />
+            <KnotSkeletonCard lines={3} />
           ) : historyItems.length === 0 ? (
             <Text style={styles.mutedText}>No questions in this category yet.</Text>
           ) : (
@@ -216,7 +223,7 @@ const styles = StyleSheet.create({
   },
   petChipDone: {
     backgroundColor: knotTheme.coralTint,
-    borderColor: knotTheme.coral,
+    borderColor: knotTheme.coralInk,
   },
   petChipText: {
     fontSize: 13,
@@ -224,7 +231,7 @@ const styles = StyleSheet.create({
     color: knotTheme.plumDeep,
   },
   petChipDoneText: {
-    color: knotTheme.coral,
+    color: knotTheme.coralInk,
   },
   feedbackText: {
     fontSize: 13,
@@ -264,10 +271,10 @@ const styles = StyleSheet.create({
     backgroundColor: knotTheme.surfaceMuted,
   },
   historyMeta: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
-    color: knotTheme.textMuted,
-    textTransform: 'uppercase',
+    color: knotTheme.textSecondary,
+    textTransform: 'capitalize',
   },
   historyPrompt: {
     fontSize: 14,

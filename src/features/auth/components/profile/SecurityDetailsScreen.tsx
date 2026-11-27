@@ -4,6 +4,7 @@ import { Alert, Pressable, Switch, Text, TextInput, View } from 'react-native';
 
 import { OtpCodeInput } from '../OtpCodeInput';
 import { extractThrownClerkError } from '../authShared';
+import { knotTheme } from '@/lib/theme';
 import { ProfileShell } from './ProfileShell';
 import { profileStyles } from './profileStyles';
 
@@ -175,7 +176,7 @@ export function SecurityDetailsScreen() {
             style={profileStyles.input}
             secureTextEntry
             placeholder="Current password"
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={knotTheme.textMuted}
             value={currentPassword}
             onChangeText={setCurrentPassword}
           />
@@ -185,7 +186,7 @@ export function SecurityDetailsScreen() {
           style={profileStyles.input}
           secureTextEntry
           placeholder="New password"
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={knotTheme.textMuted}
           value={newPassword}
           onChangeText={setNewPassword}
         />
@@ -250,11 +251,11 @@ export function SecurityDetailsScreen() {
               Add this setup key to your authenticator app, then enter the 6-digit code below:
             </Text>
             <View style={profileStyles.itemCard}>
-              <Text selectable style={{ fontSize: 14, fontWeight: '700', color: '#111827' }}>
+              <Text selectable style={{ fontSize: 14, fontWeight: '700', color: knotTheme.textPrimary }}>
                 {totpSecret}
               </Text>
               {totpUri ? (
-                <Text selectable style={{ fontSize: 11, color: '#6B7280' }}>
+                <Text selectable style={{ fontSize: 11, color: knotTheme.textSecondary }}>
                   {totpUri}
                 </Text>
               ) : null}

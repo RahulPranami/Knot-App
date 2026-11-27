@@ -9,11 +9,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppTabHeader } from '@/components/AppTabHeader';
 import { BondWorldScene } from '@/components/BondWorldScene';
 import { KnotIcon, type KnotIconName } from '@/components/KnotIcon';
+import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import {
   formatSupabaseError,
   useCoupleConnection,
@@ -25,7 +27,7 @@ import {
   type TreeStage,
 } from '@/lib/bondEngine';
 import { syncAndroidWidget } from '@/lib/knotWidget';
-import { knotTheme } from '@/lib/theme';
+import { knotHitSlop, knotTabularNumbers, knotTheme } from '@/lib/theme';
 import { useDailyConnection } from '../api/useDailyConnection';
 
 const REACTIONS: { id: string; icon: KnotIconName; label: string }[] = [
@@ -40,6 +42,7 @@ const REACTIONS: { id: string; icon: KnotIconName; label: string }[] = [
  */
 export function HomeDashboardScreen() {
   const router = useRouter();
+  const reducedMotion = useReducedMotion();
   const { data: coupleState, isLoading: isCoupleLoading } = useCoupleConnection();
   const coupleId = coupleState?.couple?.id ?? null;
   const partnerName = coupleState?.partner?.display_name ?? 'Partner';
@@ -150,16 +153,23 @@ export function HomeDashboardScreen() {
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
-        <Pressable style={styles.bondCard} onPress={() => router.push('/modules/bond')}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open Bond World. ${guidance.moodLabel}. ${guidance.houseLabel}.`}
+          style={({ pressed }) => [
+            styles.bondCard,
+            pressed && styles.pressedCard,
+          ]}
+          onPress={() => router.push('/modules/bond')}>
           <View style={styles.bondHeader}>
             <View style={styles.bondMeta}>
               <Text style={styles.bondTitle}>{guidance.moodLabel}</Text>
               <Text style={styles.bondSubtitle}>
-                {guidance.houseLabel} · Bond {bondScore}/100 · Tap to open
+                {guidance.houseLabel} · Tap for Bond World
               </Text>
             </View>
             <View style={styles.streakPill}>
-              <KnotIcon name="flame" size={14} color={knotTheme.coral} filled />
+              <KnotIcon name="flame" size={14} color={knotTheme.coralInk} filled />
               <Text style={styles.streakText}>{streakCount}</Text>
             </View>
           </View>
@@ -181,13 +191,13 @@ export function HomeDashboardScreen() {
             <Text style={styles.sectionTitle}>Today&apos;s question</Text>
             {bundle?.question ? (
               <Text style={styles.categoryPill}>
-                {bundle.question.category.toUpperCase()} · {bundle.question.difficulty}
+                {bundle.question.category} · {bundle.question.difficulty}
               </Text>
             ) : null}
           </View>
 
           {todayQuery.isLoading ? (
-            <ActivityIndicator size="small" color={knotTheme.plum} />
+            <KnotSkeletonCard lines={3} />
           ) : todayQuery.error ? (
             <Text style={styles.errorText}>
               {formatSupabaseError(todayQuery.error, 'Could not load today’s question.')}
@@ -204,7 +214,9 @@ export function HomeDashboardScreen() {
                   </View>
 
                   {partnerAnswer ? (
-                    <View style={[styles.answerBox, styles.partnerAnswerBox]}>
+                    <Animated.View
+                      entering={reducedMotion ? undefined : FadeInDown.duration(260)}
+                      style={[styles.answerBox, styles.partnerAnswerBox]}>
                       <Text style={styles.answerAuthor}>{partnerName}&apos;s answer</Text>
                       <Text style={styles.answerBody}>{partnerAnswer.answer}</Text>
                       <View style={styles.reactionRow}>
@@ -213,10 +225,14 @@ export function HomeDashboardScreen() {
                           return (
                             <Pressable
                               key={item.id}
+                              hitSlop={knotHitSlop}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected }}
                               accessibilityLabel={item.label}
-                              style={[
+                              style={({ pressed }) => [
                                 styles.reactionChip,
                                 selected && styles.reactionChipSelected,
+                                pressed && { transform: [{ scale: 0.94 }] },
                               ]}
                               onPress={() =>
                                 void reactToAnswer.mutateAsync({
@@ -227,14 +243,14 @@ export function HomeDashboardScreen() {
                               <KnotIcon
                                 name={item.icon}
                                 size={16}
-                                color={selected ? knotTheme.coral : knotTheme.plum}
+                                color={selected ? knotTheme.coralInk : knotTheme.plum}
                                 filled={selected}
                               />
                             </Pressable>
                           );
                         })}
                       </View>
-                    </View>
+                    </Animated.View>
                   ) : (
                     <View style={styles.lockedBox}>
                       <Text style={styles.lockedTitle}>Partner answer locked</Text>
@@ -333,9 +349,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   streakText: {
+    ...knotTabularNumbers,
     fontSize: 13,
     fontWeight: '700',
-    color: knotTheme.coral,
+    color: knotTheme.coralInk,
+  },
+  pressedCard: {
+    opacity: 0.94,
+    transform: [{ scale: 0.985 }],
   },
   guidanceText: {
     fontSize: 13,
@@ -365,13 +386,14 @@ const styles = StyleSheet.create({
     color: knotTheme.plumDeep,
   },
   categoryPill: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: knotTheme.plum,
     backgroundColor: knotTheme.coralTint,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 999,
+    textTransform: 'capitalize',
     overflow: 'hidden',
   },
   questionPrompt: {
@@ -427,7 +449,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: knotTheme.plum,
-    textTransform: 'uppercase',
   },
   answerBody: {
     fontSize: 15,

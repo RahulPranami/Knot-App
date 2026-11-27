@@ -12,12 +12,11 @@ export const profileStyles = StyleSheet.create({
     gap: 12,
   },
   sectionLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
-    color: knotTheme.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginBottom: -4,
+    color: knotTheme.textSecondary,
+    letterSpacing: 0.2,
+    marginBottom: -2,
     paddingHorizontal: 4,
   },
   sectionTitle: {
@@ -100,8 +99,8 @@ export const profileStyles = StyleSheet.create({
   badge: {
     fontSize: 11,
     fontWeight: '600',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 999,
     overflow: 'hidden',
   },

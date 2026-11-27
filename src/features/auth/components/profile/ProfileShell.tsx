@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { knotTheme } from '@/lib/theme';
+import { knotHitSlop, knotTheme } from '@/lib/theme';
 
 export interface ProfileShellProps {
   title: string;
@@ -20,6 +20,9 @@ export function ProfileShell({ title, children }: ProfileShellProps) {
     <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'bottom', 'left']}>
       <View style={styles.headerBar}>
         <Pressable
+          hitSlop={knotHitSlop}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
           style={styles.backButton}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
           <Text style={styles.backText}>← Back</Text>
@@ -63,9 +66,11 @@ const styles = StyleSheet.create({
     backgroundColor: knotTheme.surface,
   },
   backButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     minWidth: 64,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   backText: {
     fontSize: 15,

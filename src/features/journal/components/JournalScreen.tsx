@@ -4,7 +4,6 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppTabHeader } from '@/components/AppTabHeader';
 import { KnotBottomSheet } from '@/components/KnotBottomSheet';
 import { KnotIcon, type KnotIconName } from '@/components/KnotIcon';
+import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import { BiometricVaultGate } from '@/features/auth/components/BiometricVaultGate';
 import {
   formatSupabaseError,
@@ -382,7 +382,7 @@ export function JournalScreen() {
         ) : (
           <BiometricVaultGate vaultTitle={mode === 'private' ? 'Private Journal' : 'Shared Journal'}>
             {listQuery.isLoading ? (
-              <ActivityIndicator size="small" color={knotTheme.plum} />
+              <KnotSkeletonCard lines={3} />
             ) : entries.length === 0 ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyTitle}>

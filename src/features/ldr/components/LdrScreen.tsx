@@ -10,7 +10,7 @@ import { ProfileShell } from '@/features/auth/components/profile/ProfileShell';
 import { profileStyles } from '@/features/auth/components/profile/profileStyles';
 import { syncAndroidWidget } from '@/lib/knotWidget';
 import { useSupabaseClient } from '@/lib/supabase';
-import { knotTheme } from '@/lib/theme';
+import { knotTabularNumbers, knotTheme } from '@/lib/theme';
 
 function formatZoneClock(timezone: string, now: Date): string {
   try {
@@ -187,9 +187,10 @@ export function LdrScreen() {
 
 const styles = StyleSheet.create({
   countdown: {
+    ...knotTabularNumbers,
     fontSize: 26,
     fontWeight: '800',
-    color: knotTheme.coral,
+    color: knotTheme.coralInk,
   },
   clockRow: {
     flexDirection: 'row',

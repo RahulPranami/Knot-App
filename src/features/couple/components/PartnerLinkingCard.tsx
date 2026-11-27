@@ -15,7 +15,7 @@ import {
 import { KnotIcon } from '@/components/KnotIcon';
 import { QrCodeSvg } from '@/components/QrCodeSvg';
 import { UserAvatar } from '@/features/auth/components/UserAvatar';
-import { knotTheme } from '@/lib/theme';
+import { knotHitSlop, knotTabularNumbers, knotTheme } from '@/lib/theme';
 import {
   formatSupabaseError,
   useCoupleConnection,
@@ -289,7 +289,11 @@ export function PartnerLinkingCard({ initialCode }: PartnerLinkingCardProps) {
       {displayedError ? (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>{displayedError}</Text>
-          <Pressable style={styles.retryChip} onPress={() => void refetch()}>
+          <Pressable
+            hitSlop={knotHitSlop}
+            accessibilityRole="button"
+            style={styles.retryChip}
+            onPress={() => void refetch()}>
             <Text style={styles.retryChipText}>Retry</Text>
           </Pressable>
         </View>
@@ -375,10 +379,11 @@ const styles = StyleSheet.create({
   codeLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: knotTheme.textMuted,
-    textTransform: 'uppercase',
+    color: knotTheme.textSecondary,
+    letterSpacing: 0.3,
   },
   codeValue: {
+    ...knotTabularNumbers,
     fontSize: 30,
     fontWeight: '800',
     letterSpacing: 6,
@@ -451,11 +456,13 @@ const styles = StyleSheet.create({
     backgroundColor: knotTheme.surfaceMuted,
   },
   coralButton: {
-    backgroundColor: knotTheme.coral,
+    backgroundColor: knotTheme.coralButton,
     borderRadius: 12,
     paddingVertical: 13,
     paddingHorizontal: 18,
+    minHeight: 46,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   coralButtonText: {
     color: knotTheme.surface,
@@ -528,7 +535,7 @@ const styles = StyleSheet.create({
   },
   scannerRoot: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: knotTheme.plumDarkSurface,
   },
   scannerCamera: {
     flex: 1,

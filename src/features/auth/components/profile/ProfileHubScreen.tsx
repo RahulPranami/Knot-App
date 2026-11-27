@@ -3,6 +3,7 @@ import { type Href, useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { knotTheme } from '@/lib/theme';
 import { UserAvatar } from '../UserAvatar';
 import { extractThrownClerkError } from '../authShared';
 import { ProfileShell } from './ProfileShell';
@@ -186,17 +187,17 @@ const styles = StyleSheet.create({
   nameText: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#111827',
+    color: knotTheme.plumDeep,
   },
   idText: {
     fontSize: 12,
-    color: '#6B7280',
+    color: knotTheme.textSecondary,
   },
   menuCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: knotTheme.surface,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: knotTheme.border,
     overflow: 'hidden',
   },
   menuRow: {
@@ -205,6 +206,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingVertical: 14,
+    minHeight: 52,
     gap: 12,
   },
   menuCopy: {
@@ -214,20 +216,20 @@ const styles = StyleSheet.create({
   menuTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#111827',
+    color: knotTheme.textPrimary,
   },
   menuSubtitle: {
     fontSize: 13,
-    color: '#6B7280',
+    color: knotTheme.textSecondary,
   },
   chevron: {
     fontSize: 22,
-    color: '#9CA3AF',
+    color: knotTheme.textMuted,
     lineHeight: 24,
   },
   divider: {
     height: 1,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: knotTheme.border,
     marginLeft: 18,
   },
 });

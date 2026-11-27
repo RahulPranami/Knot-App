@@ -4,7 +4,6 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,6 +14,7 @@ import {
 
 import { KnotBottomSheet } from '@/components/KnotBottomSheet';
 import { KnotIcon, type KnotIconName } from '@/components/KnotIcon';
+import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import { ProfileShell } from '@/features/auth/components/profile/ProfileShell';
 import { profileStyles } from '@/features/auth/components/profile/profileStyles';
 import {
@@ -23,7 +23,7 @@ import {
 } from '@/features/couple/api/useCoupleConnection';
 import { decodeBase64Bytes } from '@/lib/base64';
 import { useSupabaseClient } from '@/lib/supabase';
-import { knotTheme } from '@/lib/theme';
+import { knotTabularNumbers, knotTheme } from '@/lib/theme';
 
 const VALID_FINANCE_ICONS = new Set<KnotIconName>([
   'cart',
@@ -253,7 +253,7 @@ export function FinanceScreen() {
           <Text style={profileStyles.mutedText}>Link with your partner first to track shared expenses.</Text>
         </View>
       ) : financeQuery.isLoading ? (
-        <ActivityIndicator size="small" color={knotTheme.plum} />
+        <KnotSkeletonCard lines={3} />
       ) : (
         <>
           <View style={profileStyles.card}>
@@ -266,7 +266,7 @@ export function FinanceScreen() {
                 ? `${partnerName} owes you ${currency} ${myNetBalance.toFixed(0)}`
                 : myNetBalance < -0.5
                   ? `You owe ${partnerName} ${currency} ${Math.abs(myNetBalance).toFixed(0)}`
-                  : 'All settled up!'}
+                  : 'Settled up'}
             </Text>
             <View style={profileStyles.inlineActions}>
               <Pressable style={[profileStyles.primaryButton, { flex: 1 }]} onPress={() => setIsExpenseOpen(true)}>
@@ -469,6 +469,7 @@ export function FinanceScreen() {
 
 const styles = StyleSheet.create({
   totalAmount: {
+    ...knotTabularNumbers,
     fontSize: 28,
     fontWeight: '800',
     color: knotTheme.plumDeep,
@@ -479,9 +480,10 @@ const styles = StyleSheet.create({
     color: knotTheme.textPrimary,
   },
   amountBadge: {
+    ...knotTabularNumbers,
     fontSize: 14,
     fontWeight: '700',
-    color: knotTheme.coral,
+    color: knotTheme.coralInk,
   },
   progressTrack: {
     height: 8,

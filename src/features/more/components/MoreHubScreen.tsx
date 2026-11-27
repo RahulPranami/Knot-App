@@ -13,7 +13,7 @@ import { PartnerLinkingCard } from '@/features/couple/components/PartnerLinkingC
 import { evaluateBondGuidance, type PetMood } from '@/lib/bondEngine';
 import { isNativeAndroidWidgetAvailable, syncAndroidWidget } from '@/lib/knotWidget';
 import { useSupabaseClient } from '@/lib/supabase';
-import { knotTheme } from '@/lib/theme';
+import { knotTabularNumbers, knotTheme } from '@/lib/theme';
 
 const MODULE_LINKS: { id: string; title: string; subtitle: string; href: Href }[] = [
   {
@@ -170,7 +170,10 @@ export function MoreHubScreen() {
           {MODULE_LINKS.map((item, idx) => (
             <Fragment key={item.id}>
               {idx > 0 ? <View style={styles.divider} /> : null}
-              <Pressable style={styles.row} onPress={() => router.push(item.href)}>
+              <Pressable
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.row, pressed && { opacity: 0.72 }]}
+                onPress={() => router.push(item.href)}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.rowTitle}>{item.title}</Text>
                   <Text style={styles.mutedText}>{item.subtitle}</Text>
@@ -194,7 +197,7 @@ export function MoreHubScreen() {
             <View style={styles.widgetHeader}>
               <Text style={styles.widgetTitle}>{widgetSnapshot.title}</Text>
               <View style={styles.widgetStreakPill}>
-                <KnotIcon name="flame" size={13} color={knotTheme.coral} filled />
+                <KnotIcon name="flame" size={13} color={knotTheme.coralInk} filled />
                 <Text style={styles.widgetStreak}>{widgetSnapshot.streak}</Text>
               </View>
             </View>
@@ -341,9 +344,10 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   widgetStreak: {
+    ...knotTabularNumbers,
     fontSize: 12,
     fontWeight: '700',
-    color: knotTheme.coral,
+    color: knotTheme.coralInk,
   },
   widgetMood: {
     fontSize: 13,

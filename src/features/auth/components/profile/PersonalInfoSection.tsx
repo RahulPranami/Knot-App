@@ -5,6 +5,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { UserAvatar } from '../UserAvatar';
 import { extractThrownClerkError } from '../authShared';
+import { knotTheme } from '@/lib/theme';
 import { ProfileShell } from './ProfileShell';
 import { profileStyles } from './profileStyles';
 
@@ -140,7 +141,7 @@ export function PersonalInfoSection() {
         <TextInput
           style={profileStyles.input}
           placeholder="First name"
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={knotTheme.textMuted}
           value={firstName}
           onChangeText={setFirstName}
         />
@@ -148,7 +149,7 @@ export function PersonalInfoSection() {
         <TextInput
           style={profileStyles.input}
           placeholder="Last name"
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={knotTheme.textMuted}
           value={lastName}
           onChangeText={setLastName}
         />
@@ -157,7 +158,7 @@ export function PersonalInfoSection() {
           style={profileStyles.input}
           autoCapitalize="none"
           placeholder="Username (if enabled in Clerk)"
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={knotTheme.textMuted}
           value={username}
           onChangeText={setUsername}
         />

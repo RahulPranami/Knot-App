@@ -1,10 +1,11 @@
 import { useAuth } from '@clerk/expo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BondWorldScene } from '@/components/BondWorldScene';
 import { KnotIcon, type KnotIconName } from '@/components/KnotIcon';
+import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import { ProfileShell } from '@/features/auth/components/profile/ProfileShell';
 import { profileStyles } from '@/features/auth/components/profile/profileStyles';
 import { useDailyConnection } from '@/features/connect/api/useDailyConnection';
@@ -14,7 +15,7 @@ import {
 } from '@/features/couple/api/useCoupleConnection';
 import { evaluateBondGuidance, type PetMood, type TreeStage } from '@/lib/bondEngine';
 import { useSupabaseClient } from '@/lib/supabase';
-import { knotTheme } from '@/lib/theme';
+import { knotHitSlop, knotTheme } from '@/lib/theme';
 import type { TablesInsert } from '@/types/database.types';
 
 const PET_TYPES: { id: 'cat' | 'dog' | 'fox' | 'bunny'; label: string }[] = [
@@ -286,15 +287,13 @@ export function BondWorldScreen() {
   return (
     <ProfileShell title="Bond World">
       {bondQuery.isLoading ? (
-        <ActivityIndicator size="small" color={knotTheme.plum} />
+        <KnotSkeletonCard lines={4} />
       ) : (
         <>
           <View style={profileStyles.card}>
             <View style={profileStyles.itemRow}>
-              <Text style={profileStyles.sectionTitle}>
-                {petName} · {treeStage.toUpperCase()} tree
-              </Text>
-              <Text style={styles.scoreBadge}>{bondScore}/100</Text>
+              <Text style={profileStyles.sectionTitle}>{petName}&apos;s home</Text>
+              <Text style={styles.scoreBadge}>{treeStage} tree</Text>
             </View>
             <View style={styles.sceneContainer}>
               <BondWorldScene
@@ -314,6 +313,8 @@ export function BondWorldScreen() {
               {PET_ACTIONS.map((act) => (
                 <Pressable
                   key={act.id}
+                  hitSlop={knotHitSlop}
+                  accessibilityRole="button"
                   style={styles.actionChip}
                   disabled={interactPet.isPending}
                   onPress={() => void interactPet.mutateAsync(act.id)}>
@@ -419,13 +420,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   scoreBadge: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: knotTheme.coral,
+    fontSize: 12,
+    fontWeight: '700',
+    color: knotTheme.coralInk,
     backgroundColor: knotTheme.coralTint,
     paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 999,
+    textTransform: 'capitalize',
     overflow: 'hidden',
   },
   moodCaption: {

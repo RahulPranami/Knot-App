@@ -1,6 +1,8 @@
 import { type ComponentRef, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { knotTabularNumbers, knotTheme } from '@/lib/theme';
+
 export interface OtpCodeInputProps {
   value: string;
   onChangeText: (code: string) => void;
@@ -88,27 +90,28 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 52,
     borderWidth: 1.5,
-    borderColor: '#D1D5DB',
-    borderRadius: 10,
-    backgroundColor: '#F9FAFB',
+    borderColor: knotTheme.borderStrong,
+    borderRadius: 12,
+    backgroundColor: knotTheme.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   boxFilled: {
-    borderColor: '#6B7280',
-    backgroundColor: '#FFFFFF',
+    borderColor: knotTheme.plum,
+    backgroundColor: knotTheme.surface,
   },
   boxActive: {
-    borderColor: '#111827',
-    backgroundColor: '#FFFFFF',
+    borderColor: knotTheme.plumDeep,
+    backgroundColor: knotTheme.surface,
   },
   boxError: {
-    borderColor: '#DC2626',
+    borderColor: knotTheme.danger,
   },
   digit: {
+    ...knotTabularNumbers,
     fontSize: 20,
     fontWeight: '700',
-    color: '#111827',
+    color: knotTheme.textPrimary,
   },
   hiddenInput: {
     position: 'absolute',
