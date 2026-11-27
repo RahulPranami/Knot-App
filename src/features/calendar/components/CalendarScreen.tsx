@@ -1,0 +1,893 @@
+import { useAuth } from '@clerk/expo';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Calendar from 'expo-calendar';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AppTabHeader } from '@/components/AppTabHeader';
+import { KnotBottomSheet } from '@/components/KnotBottomSheet';
+import { KnotIcon } from '@/components/KnotIcon';
+import {
+  formatSupabaseError,
+  useCoupleConnection,
+} from '@/features/couple/api/useCoupleConnection';
+import { PartnerLinkingCard } from '@/features/couple/components/PartnerLinkingCard';
+import { useSupabaseClient } from '@/lib/supabase';
+import { knotTheme } from '@/lib/theme';
+import { type CalendarEventType, useCoupleEvents } from '../api/useCoupleEvents';
+
+const EVENT_TYPES: { id: CalendarEventType; label: string }[] = [
+  { id: 'event', label: 'Event' },
+  { id: 'date_night', label: 'Date night' },
+  { id: 'anniversary', label: 'Anniversary' },
+  { id: 'reminder', label: 'Reminder' },
+];
+
+const IDEA_MOODS = ['all', 'cozy', 'adventurous', 'creative', 'romantic', 'foodie'] as const;
+const IDEA_BUDGETS = ['all', 'free', 'low', 'medium', 'high'] as const;
+
+/**
+ * Shared Calendar & Date Night Planner screen (KNOT-021..024).
+ */
+export function CalendarScreen() {
+  const { userId } = useAuth();
+  const supabase = useSupabaseClient();
+  const queryClient = useQueryClient();
+  const { data: coupleState } = useCoupleConnection();
+  const coupleId = coupleState?.couple?.id ?? null;
+  const partnerName = coupleState?.partner?.display_name ?? 'Partner';
+
+  const { listQuery, createEvent, deleteEvent } = useCoupleEvents(coupleId);
+
+  const [viewMode, setViewMode] = useState<'events' | 'ideas'>('events');
+  const [filterType, setFilterType] = useState<'all' | CalendarEventType>('all');
+  const [monthCursor, setMonthCursor] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [calendarFeedback, setCalendarFeedback] = useState<string | null>(null);
+  const [moodFilter, setMoodFilter] = useState<(typeof IDEA_MOODS)[number]>('all');
+  const [budgetFilter, setBudgetFilter] = useState<(typeof IDEA_BUDGETS)[number]>('all');
+  const [ldrOnly, setLdrOnly] = useState(false);
+  const [surpriseIndex, setSurpriseIndex] = useState(0);
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [eventDate, setEventDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [startTime, setStartTime] = useState('19:30');
+  const [allDay, setAllDay] = useState(false);
+  const [eventType, setEventType] = useState<CalendarEventType>('date_night');
+  const [location, setLocation] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const ideasQuery = useQuery({
+    queryKey: ['date-ideas', coupleId],
+    enabled: Boolean(coupleId && viewMode === 'ideas'),
+    queryFn: async () => {
+      if (!coupleId) return { ideas: [], completedIds: new Set<string>() };
+      const [{ data: ideas, error: iErr }, { data: done, error: dErr }] = await Promise.all([
+        supabase.from('date_ideas').select('*').order('title', { ascending: true }),
+        supabase.from('completed_dates').select('*').eq('couple_id', coupleId),
+      ]);
+      if (iErr) throw iErr;
+      if (dErr) throw dErr;
+      return {
+        ideas: ideas ?? [],
+        completedIds: new Set((done ?? []).map((row) => row.idea_id)),
+      };
+    },
+  });
+
+  const markIdeaCompleted = useMutation({
+    mutationFn: async (ideaId: string) => {
+      if (!coupleId) throw new Error('Pair first');
+      const { error } = await supabase.from('completed_dates').insert({
+        couple_id: coupleId,
+        idea_id: ideaId,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['date-ideas', coupleId] }),
+  });
+
+  if (!coupleId) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'left']}>
+        <AppTabHeader title="Calendar" subtitle="Pair first" />
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          <PartnerLinkingCard />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  const events = (listQuery.data ?? []).filter(
+    (item) =>
+      (filterType === 'all' || item.event_type === filterType) &&
+      (!selectedDay || item.event_date === selectedDay),
+  );
+
+  const firstWeekday = new Date(monthCursor.year, monthCursor.month, 1).getDay();
+  const daysInMonth = new Date(monthCursor.year, monthCursor.month + 1, 0).getDate();
+  const monthLabel = new Date(monthCursor.year, monthCursor.month, 1).toLocaleString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
+  const monthPrefix = `${monthCursor.year}-${String(monthCursor.month + 1).padStart(2, '0')}`;
+  const eventOwnerByDate = new Map<string, { mine: boolean; partner: boolean }>();
+  for (const ev of listQuery.data ?? []) {
+    if (!ev.event_date.startsWith(monthPrefix)) continue;
+    const prev = eventOwnerByDate.get(ev.event_date) ?? { mine: false, partner: false };
+    if (ev.created_by === userId) prev.mine = true;
+    else prev.partner = true;
+    eventOwnerByDate.set(ev.event_date, prev);
+  }
+
+  const exportToPhoneCalendar = async (item: {
+    title: string;
+    event_date: string;
+    start_time: string | null;
+    all_day: boolean;
+    location: string | null;
+  }) => {
+    setCalendarFeedback(null);
+    const perm = await Calendar.requestCalendarPermissions();
+    if (!perm.granted) {
+      setCalendarFeedback('Calendar permission needed to export events.');
+      return;
+    }
+    const calendars = await Calendar.getCalendars(Calendar.EntityTypes.EVENT);
+    const target =
+      calendars.find((c) => (c as { allowsModifications?: boolean }).allowsModifications) ??
+      calendars[0];
+    if (!target) {
+      setCalendarFeedback('No writable calendar found on device.');
+      return;
+    }
+    const startDate = new Date(`${item.event_date}T${item.start_time ?? '19:00'}:00`);
+    const endDate = new Date(startDate.getTime() + 60 * 60 * 1000);
+    await target.createEvent({
+      title: item.title,
+      startDate,
+      endDate,
+      allDay: item.all_day,
+      location: item.location ?? undefined,
+    });
+    setCalendarFeedback(`Exported "${item.title}" to phone calendar.`);
+  };
+  const filteredIdeas = (ideasQuery.data?.ideas ?? []).filter(
+    (idea) =>
+      (moodFilter === 'all' || idea.mood === moodFilter) &&
+      (budgetFilter === 'all' || idea.budget === budgetFilter) &&
+      (!ldrOnly || idea.ldr_friendly),
+  );
+  const surpriseIdea =
+    filteredIdeas.length > 0 ? filteredIdeas[surpriseIndex % filteredIdeas.length] : null;
+
+  const handleSave = async () => {
+    if (!title.trim()) {
+      setFormError('Enter an event title.');
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate.trim())) {
+      setFormError('Use YYYY-MM-DD format for date.');
+      return;
+    }
+    setFormError(null);
+    try {
+      await createEvent.mutateAsync({
+        title,
+        eventDate,
+        eventType,
+        location,
+        startTime,
+        allDay,
+      });
+      setTitle('');
+      setLocation('');
+      setIsAddOpen(false);
+    } catch (err) {
+      setFormError(formatSupabaseError(err, 'Unable to save event.'));
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'left']}>
+      <AppTabHeader
+        title="Calendar"
+        subtitle={viewMode === 'events' ? 'Shared plans' : 'Date night ideas'}
+      />
+
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.modeSwitchRow}>
+          <Pressable
+            style={[styles.modeChip, viewMode === 'events' && styles.filterChipActive]}
+            onPress={() => setViewMode('events')}>
+            <Text style={[styles.filterText, viewMode === 'events' && styles.filterTextActive]}>
+              Shared Calendar
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.modeChip, viewMode === 'ideas' && styles.filterChipActive]}
+            onPress={() => setViewMode('ideas')}>
+            <Text style={[styles.filterText, viewMode === 'ideas' && styles.filterTextActive]}>
+              Date Ideas ({ideasQuery.data?.ideas.length ?? 24})
+            </Text>
+          </Pressable>
+        </View>
+
+        {viewMode === 'ideas' ? (
+          <>
+            <View style={styles.ideaControlsCard}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+                {IDEA_MOODS.map((mood) => {
+                  const active = moodFilter === mood;
+                  return (
+                    <Pressable
+                      key={mood}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
+                      onPress={() => setMoodFilter(mood)}>
+                      <Text style={[styles.filterText, active && styles.filterTextActive]}>
+                        {mood}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+                {IDEA_BUDGETS.map((budget) => {
+                  const active = budgetFilter === budget;
+                  return (
+                    <Pressable
+                      key={budget}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
+                      onPress={() => setBudgetFilter(budget)}>
+                      <Text style={[styles.filterText, active && styles.filterTextActive]}>
+                        Budget: {budget}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+                <Pressable
+                  style={[styles.filterChip, ldrOnly && styles.filterChipActive]}
+                  onPress={() => setLdrOnly((prev) => !prev)}>
+                  <Text style={[styles.filterText, ldrOnly && styles.filterTextActive]}>
+                    LDR friendly
+                  </Text>
+                </Pressable>
+              </ScrollView>
+
+              <Pressable
+                style={styles.surpriseButton}
+                onPress={() => setSurpriseIndex((prev) => prev + 1)}>
+                <KnotIcon name="sparkles" size={16} color={knotTheme.surface} />
+                <Text style={styles.addButtonText}>Surprise me</Text>
+              </Pressable>
+
+              {surpriseIdea ? (
+                <View style={styles.surpriseCard}>
+                  <Text style={styles.eventDate}>
+                    TONIGHT&apos;S PICK · {surpriseIdea.mood.toUpperCase()} · {surpriseIdea.duration_mins}m
+                  </Text>
+                  <Text style={styles.eventTitle}>{surpriseIdea.title}</Text>
+                  <Text style={styles.mutedText}>{surpriseIdea.description}</Text>
+                </View>
+              ) : null}
+            </View>
+
+            {filteredIdeas.map((idea) => {
+              const completed = ideasQuery.data?.completedIds.has(idea.id) ?? false;
+              return (
+                <View key={idea.id} style={styles.ideaCard}>
+                  <View style={styles.eventHeader}>
+                    <Text style={styles.eventDate}>
+                      {idea.mood.toUpperCase()} · {idea.budget} · {idea.duration_mins} min
+                    </Text>
+                    {idea.ldr_friendly ? <Text style={styles.ownerBadge}>LDR ok</Text> : null}
+                  </View>
+                  <Text style={styles.eventTitle}>{idea.title}</Text>
+                  <Text style={styles.mutedText}>{idea.description}</Text>
+                  <View style={styles.modeSwitchRow}>
+                    <Pressable
+                      style={styles.filterChip}
+                      onPress={() => {
+                        setTitle(idea.title);
+                        setEventType('date_night');
+                        setIsAddOpen(true);
+                      }}>
+                      <Text style={styles.filterText}>Schedule on calendar</Text>
+                    </Pressable>
+                    <Pressable
+                      style={[styles.filterChip, completed && styles.filterChipActive]}
+                      disabled={completed}
+                      onPress={() => void markIdeaCompleted.mutateAsync(idea.id)}>
+                      <View style={styles.iconRow}>
+                        {completed ? <KnotIcon name="check" size={13} color={knotTheme.surface} /> : null}
+                        <Text style={[styles.filterText, completed && styles.filterTextActive]}>
+                          {completed ? 'Completed' : 'Mark done'}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  </View>
+                </View>
+              );
+            })}
+          </>
+        ) : (
+          <>
+            <View style={styles.topActions}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+                <Pressable
+                  style={[styles.filterChip, filterType === 'all' && styles.filterChipActive]}
+                  onPress={() => setFilterType('all')}>
+                  <Text style={[styles.filterText, filterType === 'all' && styles.filterTextActive]}>
+                    All
+                  </Text>
+                </Pressable>
+                {EVENT_TYPES.map((item) => {
+                  const active = filterType === item.id;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
+                      onPress={() => setFilterType(item.id)}>
+                      <Text style={[styles.filterText, active && styles.filterTextActive]}>
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              <Pressable style={styles.addButton} onPress={() => setIsAddOpen(true)}>
+                <Text style={styles.addButtonText}>+ Event</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.gridCard}>
+              <View style={styles.gridHeader}>
+                <Pressable
+                  style={styles.monthNavBtn}
+                  onPress={() =>
+                    setMonthCursor((prev) =>
+                      prev.month === 0
+                        ? { year: prev.year - 1, month: 11 }
+                        : { year: prev.year, month: prev.month - 1 },
+                    )
+                  }>
+                  <Text style={styles.monthNavText}>‹</Text>
+                </Pressable>
+                <Text style={styles.gridTitle}>{monthLabel}</Text>
+                <Pressable
+                  style={styles.monthNavBtn}
+                  onPress={() =>
+                    setMonthCursor((prev) =>
+                      prev.month === 11
+                        ? { year: prev.year + 1, month: 0 }
+                        : { year: prev.year, month: prev.month + 1 },
+                    )
+                  }>
+                  <Text style={styles.monthNavText}>›</Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.weekRow}>
+                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, idx) => (
+                  <Text key={`${d}-${idx}`} style={styles.weekDayText}>
+                    {d}
+                  </Text>
+                ))}
+              </View>
+
+              <View style={styles.daysGrid}>
+                {Array.from({ length: firstWeekday }).map((_, idx) => (
+                  <View key={`pad-${idx}`} style={styles.dayCell} />
+                ))}
+                {Array.from({ length: daysInMonth }).map((_, idx) => {
+                  const dayNum = idx + 1;
+                  const iso = `${monthPrefix}-${String(dayNum).padStart(2, '0')}`;
+                  const markers = eventOwnerByDate.get(iso);
+                  const active = selectedDay === iso;
+                  return (
+                    <Pressable
+                      key={iso}
+                      style={[styles.dayCell, active && styles.dayCellActive]}
+                      onPress={() => {
+                        setSelectedDay((prev) => (prev === iso ? null : iso));
+                        setEventDate(iso);
+                      }}>
+                      <Text style={[styles.dayText, active && styles.dayTextActive]}>{dayNum}</Text>
+                      <View style={styles.dotsRow}>
+                        {markers?.mine ? <View style={[styles.dot, { backgroundColor: knotTheme.coral }]} /> : null}
+                        {markers?.partner ? <View style={[styles.dot, { backgroundColor: knotTheme.plum }]} /> : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {selectedDay ? (
+                <Pressable onPress={() => setSelectedDay(null)}>
+                  <Text style={styles.clearDayText}>Showing {selectedDay} · Tap to show all dates</Text>
+                </Pressable>
+              ) : null}
+              {calendarFeedback ? <Text style={styles.feedbackText}>{calendarFeedback}</Text> : null}
+            </View>
+
+            {listQuery.isLoading ? (
+              <ActivityIndicator size="small" color={knotTheme.plum} />
+            ) : events.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>No events yet</Text>
+                <Text style={styles.mutedText}>
+                  Add date nights, anniversaries, or reminders — both of you see updates in realtime.
+                </Text>
+              </View>
+            ) : (
+              events.map((item) => {
+                const isMine = item.created_by === userId;
+                return (
+                  <View key={item.id} style={styles.eventCard}>
+                    <View style={[styles.colorStripe, { backgroundColor: item.color }]} />
+                    <View style={styles.eventContent}>
+                      <View style={styles.eventHeader}>
+                        <Text style={styles.eventDate}>
+                          {item.event_date}
+                          {item.all_day ? ' · All day' : item.start_time ? ` · ${item.start_time}` : ''}
+                        </Text>
+                        <Text style={styles.ownerBadge}>{isMine ? 'You' : partnerName}</Text>
+                      </View>
+                      <Text style={styles.eventTitle}>{item.title}</Text>
+                      {item.location ? (
+                        <View style={styles.iconRow}>
+                          <KnotIcon name="pin" size={14} color={knotTheme.textSecondary} />
+                          <Text style={styles.mutedText}>{item.location}</Text>
+                        </View>
+                      ) : null}
+                      <View style={styles.modeSwitchRow}>
+                        <Pressable
+                          style={styles.filterChip}
+                          onPress={() => void exportToPhoneCalendar(item)}>
+                          <Text style={styles.filterText}>Add to phone</Text>
+                        </Pressable>
+                        {isMine ? (
+                          <Pressable
+                            style={styles.deleteChip}
+                            onPress={() => void deleteEvent.mutateAsync(item.id)}>
+                            <Text style={styles.deleteText}>Remove</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    </View>
+                  </View>
+                );
+              })
+            )}
+          </>
+        )}
+      </ScrollView>
+
+      <KnotBottomSheet
+        visible={isAddOpen}
+        title="New calendar event"
+        onDismiss={() => setIsAddOpen(false)}>
+        <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
+          <TextInput
+            style={styles.input}
+            placeholder="Title (e.g., Dinner date)"
+            placeholderTextColor={knotTheme.textMuted}
+            value={title}
+            onChangeText={setTitle}
+          />
+
+          <TextInput
+            style={styles.input}
+            placeholder="Date (YYYY-MM-DD)"
+            placeholderTextColor={knotTheme.textMuted}
+            value={eventDate}
+            onChangeText={setEventDate}
+          />
+
+          <View style={styles.switchRow}>
+            <Text style={styles.label}>All-day event</Text>
+            <Switch
+              value={allDay}
+              onValueChange={setAllDay}
+              trackColor={{ true: knotTheme.plum, false: knotTheme.borderStrong }}
+            />
+          </View>
+
+          {!allDay ? (
+            <TextInput
+              style={styles.input}
+              placeholder="Start time (e.g., 19:30)"
+              placeholderTextColor={knotTheme.textMuted}
+              value={startTime}
+              onChangeText={setStartTime}
+            />
+          ) : null}
+
+          <Text style={styles.label}>Type</Text>
+          <View style={styles.typeWrap}>
+            {EVENT_TYPES.map((item) => {
+              const active = eventType === item.id;
+              return (
+                <Pressable
+                  key={item.id}
+                  style={[styles.filterChip, active && styles.filterChipActive]}
+                  onPress={() => setEventType(item.id)}>
+                  <Text style={[styles.filterText, active && styles.filterTextActive]}>
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <TextInput
+            style={styles.input}
+            placeholder="Location (optional)"
+            placeholderTextColor={knotTheme.textMuted}
+            value={location}
+            onChangeText={setLocation}
+          />
+
+          {formError ? <Text style={styles.errorText}>{formError}</Text> : null}
+
+          <Pressable
+            style={[styles.primaryButton, createEvent.isPending && styles.disabledButton]}
+            disabled={createEvent.isPending}
+            onPress={handleSave}>
+            <Text style={styles.primaryButtonText}>
+              {createEvent.isPending ? 'Saving...' : 'Save event'}
+            </Text>
+          </Pressable>
+        </ScrollView>
+      </KnotBottomSheet>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: knotTheme.background,
+  },
+  modalArea: {
+    flex: 1,
+    backgroundColor: knotTheme.background,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: knotTheme.border,
+    backgroundColor: knotTheme.surface,
+  },
+  cancelText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: knotTheme.plum,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: knotTheme.plumDeep,
+  },
+  scrollContent: {
+    padding: 20,
+    gap: 14,
+  },
+  topActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  filterRow: {
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: knotTheme.borderStrong,
+    backgroundColor: knotTheme.surface,
+  },
+  filterChipActive: {
+    backgroundColor: knotTheme.plum,
+    borderColor: knotTheme.plum,
+  },
+  filterText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: knotTheme.textSecondary,
+  },
+  filterTextActive: {
+    color: knotTheme.surface,
+  },
+  addButton: {
+    backgroundColor: knotTheme.coral,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  addButtonText: {
+    color: knotTheme.surface,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  emptyCard: {
+    backgroundColor: knotTheme.surface,
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: knotTheme.border,
+    gap: 6,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: knotTheme.plumDeep,
+  },
+  mutedText: {
+    fontSize: 13,
+    color: knotTheme.textSecondary,
+  },
+  eventCard: {
+    flexDirection: 'row',
+    backgroundColor: knotTheme.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: knotTheme.border,
+    overflow: 'hidden',
+  },
+  colorStripe: {
+    width: 6,
+  },
+  eventContent: {
+    flex: 1,
+    padding: 14,
+    gap: 6,
+  },
+  eventHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  eventDate: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: knotTheme.plum,
+  },
+  ownerBadge: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: knotTheme.textSecondary,
+    backgroundColor: knotTheme.surfaceMuted,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  eventTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: knotTheme.textPrimary,
+  },
+  deleteChip: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: knotTheme.dangerBg,
+    borderWidth: 1,
+    borderColor: knotTheme.dangerBorder,
+    marginTop: 4,
+  },
+  deleteText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: knotTheme.danger,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: knotTheme.borderStrong,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    color: knotTheme.textPrimary,
+    backgroundColor: knotTheme.surface,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: knotTheme.surface,
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: knotTheme.border,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: knotTheme.plumDeep,
+  },
+  typeWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  primaryButton: {
+    backgroundColor: knotTheme.plum,
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  primaryButtonText: {
+    color: knotTheme.surface,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+  errorText: {
+    fontSize: 13,
+    color: knotTheme.danger,
+  },
+  modeSwitchRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  modeChip: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: knotTheme.borderStrong,
+    backgroundColor: knotTheme.surface,
+  },
+  ideaControlsCard: {
+    backgroundColor: knotTheme.surface,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: knotTheme.border,
+    gap: 10,
+  },
+  surpriseButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: knotTheme.coral,
+    borderRadius: 12,
+    paddingVertical: 11,
+  },
+  surpriseCard: {
+    backgroundColor: knotTheme.coralTint,
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: knotTheme.borderStrong,
+    gap: 4,
+  },
+  ideaCard: {
+    backgroundColor: knotTheme.surface,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: knotTheme.border,
+    gap: 6,
+  },
+  iconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  sheetBody: {
+    gap: 12,
+    paddingBottom: 20,
+  },
+  gridCard: {
+    backgroundColor: knotTheme.surface,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: knotTheme.border,
+    gap: 8,
+  },
+  gridHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  monthNavBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: knotTheme.surfaceMuted,
+  },
+  monthNavText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: knotTheme.plum,
+  },
+  gridTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: knotTheme.plumDeep,
+  },
+  weekRow: {
+    flexDirection: 'row',
+  },
+  weekDayText: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 11,
+    fontWeight: '700',
+    color: knotTheme.textMuted,
+  },
+  daysGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  dayCell: {
+    width: '14.28%',
+    alignItems: 'center',
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 2,
+  },
+  dayCellActive: {
+    backgroundColor: knotTheme.plum,
+  },
+  dayText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: knotTheme.textPrimary,
+  },
+  dayTextActive: {
+    color: knotTheme.surface,
+  },
+  dotsRow: {
+    flexDirection: 'row',
+    gap: 3,
+    height: 5,
+  },
+  dot: {
+    width: 5,
+    height: 5,
+    borderRadius: 999,
+  },
+  clearDayText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: knotTheme.plum,
+    textAlign: 'center',
+  },
+  feedbackText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: knotTheme.success,
+    textAlign: 'center',
+  },
+});

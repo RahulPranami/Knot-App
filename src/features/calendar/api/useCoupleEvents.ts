@@ -1,0 +1,100 @@
+import { useAuth } from '@clerk/expo';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+
+import { useSupabaseClient } from '@/lib/supabase';
+import type { Tables } from '@/types/database.types';
+
+export type CalendarEventType = 'event' | 'date_night' | 'anniversary' | 'reminder';
+
+/**
+ * Loads shared couple calendar events ordered by date and keeps them synced via Realtime.
+ */
+export function useCoupleEvents(coupleId?: string | null) {
+  const { userId } = useAuth();
+  const supabase = useSupabaseClient();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!coupleId) return;
+
+    const channel = supabase
+      .channel(`knot-events-${coupleId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, () => {
+        void queryClient.invalidateQueries({ queryKey: ['couple-events', coupleId] });
+      })
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [coupleId, queryClient, supabase]);
+
+  const listQuery = useQuery<Tables<'events'>[]>({
+    queryKey: ['couple-events', coupleId],
+    enabled: Boolean(coupleId),
+    queryFn: async () => {
+      if (!coupleId) return [];
+      const { data, error } = await supabase
+        .from('events')
+        .select('*')
+        .eq('couple_id', coupleId)
+        .order('event_date', { ascending: true });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const createEvent = useMutation({
+    mutationFn: async (input: {
+      title: string;
+      eventDate: string;
+      eventType: CalendarEventType;
+      location: string;
+      startTime: string;
+      allDay: boolean;
+    }) => {
+      if (!coupleId || !userId) {
+        throw new Error('Couple connection required');
+      }
+      const color =
+        input.eventType === 'date_night'
+          ? '#E36064'
+          : input.eventType === 'anniversary'
+            ? '#79354C'
+            : '#D97706';
+
+      const { error } = await supabase.from('events').insert({
+        couple_id: coupleId,
+        created_by: userId,
+        title: input.title.trim(),
+        event_date: input.eventDate.trim(),
+        event_type: input.eventType,
+        location: input.location.trim() || null,
+        start_time: input.allDay ? null : input.startTime.trim() || null,
+        all_day: input.allDay,
+        color,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['couple-events', coupleId] });
+    },
+  });
+
+  const deleteEvent = useMutation({
+    mutationFn: async (eventId: string) => {
+      const { error } = await supabase.from('events').delete().eq('id', eventId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['couple-events', coupleId] });
+    },
+  });
+
+  return {
+    listQuery,
+    createEvent,
+    deleteEvent,
+  };
+}

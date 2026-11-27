@@ -1,0 +1,206 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  
+  <defs>
+    <clipPath id="knotClip" clipPathUnits="userSpaceOnUse">
+      <path d="M 512.00,420.57 C 554.47,381.56 602.83,339.30 668.97,328.95 C 780.80,311.45 884.45,409.41 890.35,518.71 C 897.69,654.67 737.64,764.91 635.58,828.84 C 606.71,846.91 544.55,888.99 512.00,888.99 C 479.45,888.99 417.29,846.91 388.42,828.84 C 286.36,764.91 126.31,654.67 133.65,518.71 C 139.55,409.41 243.20,311.45 355.03,328.95 C 421.17,339.30 469.53,381.56 512.00,420.57 Z M 415.51,509.01 C 411.34,503.02 404.54,499.20 398.45,494.95 C 370.64,475.55 337.48,459.82 303.00,459.45 C 294.86,459.36 270.64,460.34 264.63,465.79 C 254.73,474.75 252.56,495.81 252.94,508.13 C 253.88,538.79 269.17,566.28 287.96,589.62 C 293.63,596.66 300.03,604.36 307.40,609.44 C 318.06,603.89 335.73,584.06 345.55,574.88 C 360.10,561.27 374.68,547.68 389.34,534.18 C 398.14,526.08 408.13,518.34 415.51,509.01 Z M 608.49,509.01 C 615.87,518.34 625.86,526.08 634.66,534.18 C 649.32,547.68 663.90,561.27 678.45,574.88 C 688.27,584.06 705.94,603.89 716.60,609.44 C 723.97,604.36 730.37,596.66 736.04,589.62 C 754.83,566.28 770.12,538.79 771.06,508.13 C 771.44,495.81 769.27,474.75 759.37,465.79 C 753.36,460.34 729.14,459.36 721.00,459.45 C 686.52,459.82 653.36,475.55 625.55,494.95 C 619.46,499.20 612.66,503.02 608.49,509.01 Z M 512.00,597.14 C 506.69,600.33 502.72,605.22 498.19,609.61 C 489.09,618.40 480.09,627.30 471.07,636.16 C 459.53,647.49 447.88,658.75 436.10,669.83 C 428.51,676.97 419.96,683.93 413.54,692.05 C 416.71,700.25 434.62,710.34 442.42,715.86 C 458.66,727.35 475.65,738.21 490.93,750.96 C 498.42,757.20 504.34,765.89 512.00,771.42 C 519.66,765.89 525.58,757.20 533.07,750.96 C 548.35,738.21 565.34,727.35 581.58,715.86 C 589.38,710.34 607.29,700.25 610.46,692.05 C 604.04,683.93 595.49,676.97 587.90,669.83 C 576.12,658.75 564.47,647.49 552.93,636.16 C 543.91,627.30 534.91,618.40 525.81,609.61 C 521.28,605.22 517.31,600.33 512.00,597.14 Z" clip-rule="nonzero"/>
+    </clipPath>
+    <clipPath id="clipPlumUpper" clipPathUnits="userSpaceOnUse">
+      <path d="M 512.00,274.93 L 919.88,274.93 L 919.88,750.13 L 713.08,657.73 L 616.28,516.93 L 409.48,732.53 L 281.88,618.13 L 413.88,490.53 L 512.00,420.57 Z"/>
+    </clipPath>
+    <clipPath id="clipCoralUpper" clipPathUnits="userSpaceOnUse">
+      <path d="M 110.28,274.93 L 453.48,274.93 L 512.00,420.57 L 608.49,509.01 L 745.64,636.61 L 633.88,719.33 L 610.46,692.05 L 512.00,597.14 L 415.51,509.01 C 369.00,466.77 326.76,454.45 284.52,459.73 L 277.48,732.53 L 110.28,732.53 Z"/>
+    </clipPath>
+    <clipPath id="clipPlumLower" clipPathUnits="userSpaceOnUse">
+      <path d="M 741.24,459.73 C 811.64,477.33 855.64,521.33 864.44,574.13 C 868.84,598.77 863.56,622.53 853.35,640.66 L 919.88,692.93 L 919.88,912.93 L 484.28,912.93 L 479.88,792.37 L 512.00,771.42 L 610.46,692.05 L 716.60,609.44 C 754.44,574.13 773.80,537.17 771.16,500.21 C 769.40,479.09 759.72,464.13 741.24,459.73 Z"/>
+    </clipPath>
+    <clipPath id="clipCoralLower" clipPathUnits="userSpaceOnUse">
+      <path d="M 282.76,459.73 C 264.28,464.13 254.60,479.09 252.84,500.21 C 250.20,537.17 269.56,574.13 307.40,609.44 L 413.54,692.05 L 512.00,771.42 C 548.96,801.61 580.20,841.65 610.12,845.17 L 616.28,912.93 L 110.28,912.93 L 110.28,692.93 L 170.65,640.66 C 160.44,622.53 155.16,598.77 159.56,574.13 C 168.36,521.33 212.36,477.33 282.76,459.73 Z"/>
+    </clipPath>
+    
+
+    <!-- Symmetric Studio-Lit Spherical Heads -->
+    <radialGradient id="coralHeadGrad" cx="62%" cy="26%" r="74%" fx="66%" fy="22%">
+      <stop offset="0%" stop-color="#FCAA9C"/>
+      <stop offset="50%" stop-color="#FB8A83"/>
+      <stop offset="100%" stop-color="#E36064"/>
+    </radialGradient>
+    <radialGradient id="plumHeadGrad" cx="62%" cy="26%" r="74%" fx="66%" fy="22%">
+      <stop offset="0%" stop-color="#AE6178"/>
+      <stop offset="50%" stop-color="#85405A"/>
+      <stop offset="100%" stop-color="#55273D"/>
+    </radialGradient>
+
+    <!-- Smooth Radial-Wrapped 3D Arch Gradients -->
+    <radialGradient id="plumUpperGrad" cx="730.68" cy="367.33" r="426.8" fx="748.28" fy="349.73" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B5677D"/>
+      <stop offset="34%" stop-color="#994E66"/>
+      <stop offset="72%" stop-color="#79354C"/>
+      <stop offset="100%" stop-color="#5E273D"/>
+    </radialGradient>
+    <radialGradient id="coralUpperGrad" cx="352.28" cy="362.93" r="435.6" fx="334.68" fy="345.33" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCAB9D"/>
+      <stop offset="36%" stop-color="#FA8B83"/>
+      <stop offset="74%" stop-color="#EE696B"/>
+      <stop offset="100%" stop-color="#CE454F"/>
+    </radialGradient>
+
+    <!-- Plush Lower Sweeps -->
+    <linearGradient id="plumLowerGrad" x1="809.88" y1="499.33" x2="554.68" y2="816.13" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#441B30"/>
+      <stop offset="22%" stop-color="#73324A"/>
+      <stop offset="54%" stop-color="#88415B"/>
+      <stop offset="82%" stop-color="#79354C"/>
+      <stop offset="100%" stop-color="#4D2038"/>
+    </linearGradient>
+    <linearGradient id="coralLowerGrad" x1="220.28" y1="499.33" x2="528.28" y2="886.53" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B9313F"/>
+      <stop offset="20%" stop-color="#E25860"/>
+      <stop offset="50%" stop-color="#FC968B"/>
+      <stop offset="80%" stop-color="#EE696B"/>
+      <stop offset="100%" stop-color="#D54B56"/>
+    </linearGradient>
+
+    <!-- 8-Stop Gaussian-Curve Feathered Cast Shadows (Zero Cutoffs, 100% Identical in SVG & PNG!) -->
+    <linearGradient id="shGradA" x1="464.04" y1="553.01" x2="423.56" y2="597.01" gradientUnits="userSpaceOnUse">
+      <stop offset="0.0%" stop-color="#2D0D1D" stop-opacity="0.560"/>
+      <stop offset="14.3%" stop-color="#2D0D1D" stop-opacity="0.518"/>
+      <stop offset="28.6%" stop-color="#2D0D1D" stop-opacity="0.411"/>
+      <stop offset="42.9%" stop-color="#2D0D1D" stop-opacity="0.279"/>
+      <stop offset="57.1%" stop-color="#2D0D1D" stop-opacity="0.162"/>
+      <stop offset="71.4%" stop-color="#2D0D1D" stop-opacity="0.081"/>
+      <stop offset="85.7%" stop-color="#2D0D1D" stop-opacity="0.034"/>
+      <stop offset="100.0%" stop-color="#2D0D1D" stop-opacity="0.000"/>
+    </linearGradient>
+    <linearGradient id="shGradB" x1="559.96" y1="465.01" x2="599.56" y2="422.77" gradientUnits="userSpaceOnUse">
+      <stop offset="0.0%" stop-color="#2D0D1D" stop-opacity="0.540"/>
+      <stop offset="14.3%" stop-color="#2D0D1D" stop-opacity="0.500"/>
+      <stop offset="28.6%" stop-color="#2D0D1D" stop-opacity="0.396"/>
+      <stop offset="42.9%" stop-color="#2D0D1D" stop-opacity="0.269"/>
+      <stop offset="57.1%" stop-color="#2D0D1D" stop-opacity="0.156"/>
+      <stop offset="71.4%" stop-color="#2D0D1D" stop-opacity="0.078"/>
+      <stop offset="85.7%" stop-color="#2D0D1D" stop-opacity="0.033"/>
+      <stop offset="100.0%" stop-color="#2D0D1D" stop-opacity="0.000"/>
+    </linearGradient>
+    <linearGradient id="shGradC" x1="360.2" y1="650.69" x2="397.16" y2="605.81" gradientUnits="userSpaceOnUse">
+      <stop offset="0.0%" stop-color="#2D0D1D" stop-opacity="0.520"/>
+      <stop offset="14.3%" stop-color="#2D0D1D" stop-opacity="0.481"/>
+      <stop offset="28.6%" stop-color="#2D0D1D" stop-opacity="0.381"/>
+      <stop offset="42.9%" stop-color="#2D0D1D" stop-opacity="0.259"/>
+      <stop offset="57.1%" stop-color="#2D0D1D" stop-opacity="0.150"/>
+      <stop offset="71.4%" stop-color="#2D0D1D" stop-opacity="0.075"/>
+      <stop offset="85.7%" stop-color="#2D0D1D" stop-opacity="0.032"/>
+      <stop offset="100.0%" stop-color="#2D0D1D" stop-opacity="0.000"/>
+    </linearGradient>
+    <linearGradient id="shGradD" x1="663.8" y1="650.69" x2="625.96" y2="605.81" gradientUnits="userSpaceOnUse">
+      <stop offset="0.0%" stop-color="#8A1C2A" stop-opacity="0.480"/>
+      <stop offset="14.3%" stop-color="#8A1C2A" stop-opacity="0.444"/>
+      <stop offset="28.6%" stop-color="#8A1C2A" stop-opacity="0.352"/>
+      <stop offset="42.9%" stop-color="#8A1C2A" stop-opacity="0.239"/>
+      <stop offset="57.1%" stop-color="#8A1C2A" stop-opacity="0.139"/>
+      <stop offset="71.4%" stop-color="#8A1C2A" stop-opacity="0.069"/>
+      <stop offset="85.7%" stop-color="#8A1C2A" stop-opacity="0.029"/>
+      <stop offset="100.0%" stop-color="#8A1C2A" stop-opacity="0.000"/>
+    </linearGradient>
+    <linearGradient id="shGradE" x1="560.84" y1="815.25" x2="606.6" y2="769.49" gradientUnits="userSpaceOnUse">
+      <stop offset="0.0%" stop-color="#2D0D1D" stop-opacity="0.580"/>
+      <stop offset="14.3%" stop-color="#2D0D1D" stop-opacity="0.537"/>
+      <stop offset="28.6%" stop-color="#2D0D1D" stop-opacity="0.425"/>
+      <stop offset="42.9%" stop-color="#2D0D1D" stop-opacity="0.289"/>
+      <stop offset="57.1%" stop-color="#2D0D1D" stop-opacity="0.168"/>
+      <stop offset="71.4%" stop-color="#2D0D1D" stop-opacity="0.083"/>
+      <stop offset="85.7%" stop-color="#2D0D1D" stop-opacity="0.036"/>
+      <stop offset="100.0%" stop-color="#2D0D1D" stop-opacity="0.000"/>
+    </linearGradient>
+
+    <!-- Seamless Radial Fold Pocket Shadows (Zero Horizontal Lines!) -->
+    <radialGradient id="shFoldRadL" cx="187.72" cy="519.57" r="132.0" fx="175.4" fy="510.77" gradientUnits="userSpaceOnUse">
+      <stop offset="0.0%" stop-color="#8A1C2A" stop-opacity="0.520"/>
+      <stop offset="14.3%" stop-color="#8A1C2A" stop-opacity="0.484"/>
+      <stop offset="28.6%" stop-color="#8A1C2A" stop-opacity="0.391"/>
+      <stop offset="42.9%" stop-color="#8A1C2A" stop-opacity="0.273"/>
+      <stop offset="57.1%" stop-color="#8A1C2A" stop-opacity="0.166"/>
+      <stop offset="71.4%" stop-color="#8A1C2A" stop-opacity="0.087"/>
+      <stop offset="85.7%" stop-color="#8A1C2A" stop-opacity="0.040"/>
+      <stop offset="100.0%" stop-color="#8A1C2A" stop-opacity="0.000"/>
+    </radialGradient>
+    <radialGradient id="shFoldRadR" cx="836.28" cy="519.57" r="132.0" fx="848.6" fy="510.77" gradientUnits="userSpaceOnUse">
+      <stop offset="0.0%" stop-color="#2D0D1D" stop-opacity="0.580"/>
+      <stop offset="14.3%" stop-color="#2D0D1D" stop-opacity="0.540"/>
+      <stop offset="28.6%" stop-color="#2D0D1D" stop-opacity="0.436"/>
+      <stop offset="42.9%" stop-color="#2D0D1D" stop-opacity="0.305"/>
+      <stop offset="57.1%" stop-color="#2D0D1D" stop-opacity="0.185"/>
+      <stop offset="71.4%" stop-color="#2D0D1D" stop-opacity="0.097"/>
+      <stop offset="85.7%" stop-color="#2D0D1D" stop-opacity="0.044"/>
+      <stop offset="100.0%" stop-color="#2D0D1D" stop-opacity="0.000"/>
+    </radialGradient>
+
+    <!-- Feathered Micro-Bevel Rims -->
+    <linearGradient id="rimCoralGrad" x1="277.48" y1="574.13" x2="606.6" y2="845.17" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE2D8" stop-opacity="0"/>
+      <stop offset="18%" stop-color="#FDE2D8" stop-opacity="0.42"/>
+      <stop offset="78%" stop-color="#FDE2D8" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#FDE2D8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rimPlumGrad" x1="747.4" y1="574.13" x2="511.56" y2="772.13" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D292A6" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#D292A6" stop-opacity="0.36"/>
+      <stop offset="80%" stop-color="#D292A6" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#D292A6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rimDiagGrad" x1="512.0" y1="420.57" x2="716.6" y2="609.44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE2D8" stop-opacity="0"/>
+      <stop offset="20%" stop-color="#FDE2D8" stop-opacity="0.34"/>
+      <stop offset="82%" stop-color="#FDE2D8" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#FDE2D8" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Sculpted Wordmark Gradients -->
+    <linearGradient id="wordmarkGrad" x1="0" y1="864.53" x2="0" y2="1130.29" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#76384D"/>
+      <stop offset="52%" stop-color="#612E42"/>
+      <stop offset="100%" stop-color="#492536"/>
+    </linearGradient>
+    <linearGradient id="wordmarkDarkGrad" x1="0" y1="864.53" x2="0" y2="1130.29" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F2DCE2"/>
+    </linearGradient>
+  </defs>
+
+  
+  <g>
+    
+    
+  <g id="heads">
+    <circle cx="331.16" cy="225.21" r="90.2" fill="url(#coralHeadGrad)"/>
+    <circle cx="692.84" cy="225.21" r="90.2" fill="url(#plumHeadGrad)"/>
+  </g>
+    
+  <g id="knot-mark" clip-path="url(#knotClip)">
+    
+    <g id="ribbon-plum-upper" clip-path="url(#clipPlumUpper)">
+      <path d="M 512.00,274.93 L 919.88,274.93 L 919.88,750.13 L 713.08,657.73 L 616.28,516.93 L 409.48,732.53 L 281.88,618.13 L 413.88,490.53 L 512.00,420.57 Z" fill="url(#plumUpperGrad)"/>
+      <path d="M 397.86,493.17 L 529.60,613.02 L 482.08,664.06 L 350.34,544.21 Z" fill="url(#shGradA)"/>
+      <path d="M 501.44,410.01 L 622.62,521.33 L 668.38,473.81 L 547.20,362.49 Z" fill="url(#shGradB)"/>
+      <path d="M 295.08,600.62 L 427.61,702.61 L 469.85,651.57 L 337.32,549.58 Z" fill="url(#shGradC)"/>
+    </g>
+    <g id="ribbon-coral-upper" clip-path="url(#clipCoralUpper)">
+      <path d="M 110.28,274.93 L 453.48,274.93 L 512.00,420.57 L 608.49,509.01 L 745.64,636.61 L 633.88,719.33 L 610.46,692.05 L 512.00,597.14 L 415.51,509.01 C 369.00,466.77 326.76,454.45 284.52,459.73 L 277.48,732.53 L 110.28,732.53 Z" fill="url(#coralUpperGrad)"/>
+      <path d="M 596.39,702.61 L 728.92,600.62 L 686.68,549.58 L 554.15,651.57 Z" fill="url(#shGradD)"/>
+      <path d="M 512.00,420.57 L 608.49,509.01 L 716.60,609.44" fill="none" stroke="url(#rimDiagGrad)" stroke-width="1.94" stroke-linecap="round"/>
+    </g>
+    <g id="ribbon-plum-lower" clip-path="url(#clipPlumLower)">
+      <path d="M 741.24,459.73 C 811.64,477.33 855.64,521.33 864.44,574.13 C 868.84,598.77 863.56,622.53 853.35,640.66 L 919.88,692.93 L 919.88,912.93 L 484.28,912.93 L 479.88,792.37 L 512.00,771.42 L 610.46,692.05 L 716.60,609.44 C 754.44,574.13 773.80,537.17 771.16,500.21 C 769.40,479.09 759.72,464.13 741.24,459.73 Z" fill="url(#plumLowerGrad)"/>
+      <path d="M 499.68,761.74 L 512.00,771.42 C 548.96,801.61 580.20,841.65 610.12,845.17 L 629.48,851.33 L 660.28,802.93 C 622.44,795.89 585.48,760.69 548.52,729.01 L 541.92,732.70 Z" fill="url(#shGradE)"/>
+      <circle cx="823.96" cy="519.57" r="145.2" fill="url(#shFoldRadR)"/>
+      <path d="M 748.28,567.09 C 739.48,584.69 728.92,598.77 716.60,609.44 L 610.46,692.05 L 512.00,771.42" fill="none" stroke="url(#rimPlumGrad)" stroke-width="1.94" stroke-linecap="round"/>
+    </g>
+    <g id="ribbon-coral-lower" clip-path="url(#clipCoralLower)">
+      <path d="M 282.76,459.73 C 264.28,464.13 254.60,479.09 252.84,500.21 C 250.20,537.17 269.56,574.13 307.40,609.44 L 413.54,692.05 L 512.00,771.42 C 548.96,801.61 580.20,841.65 610.12,845.17 L 616.28,912.93 L 110.28,912.93 L 110.28,692.93 L 170.65,640.66 C 160.44,622.53 155.16,598.77 159.56,574.13 C 168.36,521.33 212.36,477.33 282.76,459.73 Z" fill="url(#coralLowerGrad)"/>
+      <circle cx="200.04" cy="519.57" r="145.2" fill="url(#shFoldRadL)"/>
+      <path d="M 275.72,567.09 C 284.52,584.69 295.08,598.77 307.40,609.44 L 413.54,692.05 L 512.00,771.42 C 548.96,801.61 580.20,841.65 606.60,844.73" fill="none" stroke="url(#rimCoralGrad)" stroke-width="2.29" stroke-linecap="round"/>
+    </g>
+    
+  </g>
+    
+  </g>
+</svg>

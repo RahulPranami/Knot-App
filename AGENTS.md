@@ -8,6 +8,15 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
 3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
 
+## Knot Project Specs & Guidelines
+
+- **Product Requirements:** Read [docs/PRD.md](docs/PRD.md) before implementing any feature (`KNOT-001`–`KNOT-089`).
+- **AI Development Guidelines:** Follow [docs/AI_DEVELOPMENT_GUIDELINES.md](docs/AI_DEVELOPMENT_GUIDELINES.md) for architecture, RLS/privacy rules, and prompting standards.
+- **UI Library:** Use `@expo/ui` (`Host`, `Column`, `Row`, `Text`, `Button`, `BottomSheet`, `List`, etc.) and `@expo/ui/community/*` instead of Gluestack or NativeWind (do not install Gluestack or NativeWind). Wrap custom SVG/Lottie/Reanimated views cleanly via `RNHostView`.
+- **Icons & Graphics (No Emojis):** Never use Unicode emojis (`🔥`, `❤️`, `💬`, etc.) anywhere in React Native UI, database display strings, or native Android/iOS widgets. Always use crisp vector SVGs via `react-native-svg` (`src/components/KnotIcon.tsx`) and Android XML VectorDrawables (`<vector>`) in native widgets.
+- **Architecture:** Keep `src/app/` strictly for Expo Router screens and `_layout.tsx` files. Put feature logic, components, hooks, and Supabase queries in `src/features/<module>/` and shared singletons in `src/lib/`.
+- **Security & Privacy:** Enforce all privacy boundaries (private journals, locked daily question answers, health section/item permissions, cycle sharing defaults, AI prompt context isolation) in Postgres RLS and Supabase Edge Functions—never solely in client UI.
+
 ## Commands
 
 Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
