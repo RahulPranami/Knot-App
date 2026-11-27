@@ -1,6 +1,12 @@
 import { useAuth } from '@clerk/expo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Calendar from 'expo-calendar';
+import {
+  getPermissionsAsync,
+  requestPermissionsAsync,
+  SchedulableTriggerInputTypes,
+  scheduleNotificationAsync,
+} from 'expo-notifications';
 import { useState } from 'react';
 import {
   Pressable,
@@ -22,6 +28,7 @@ import {
   useCoupleConnection,
 } from '@/features/couple/api/useCoupleConnection';
 import { PartnerLinkingCard } from '@/features/couple/components/PartnerLinkingCard';
+import { evaluateCycleState } from '@/lib/cycleEngine';
 import { useSupabaseClient } from '@/lib/supabase';
 import { knotHitSlop, knotTabularNumbers, knotTheme } from '@/lib/theme';
 import { type CalendarEventType, useCoupleEvents } from '../api/useCoupleEvents';
@@ -33,11 +40,18 @@ const EVENT_TYPES: { id: CalendarEventType; label: string }[] = [
   { id: 'reminder', label: 'Reminder' },
 ];
 
+const REMINDER_OFFSETS = [
+  { id: 'none', label: 'No reminder', minutes: 0 },
+  { id: '15m', label: '15m before', minutes: 15 },
+  { id: '1h', label: '1h before', minutes: 60 },
+  { id: '1d', label: '1 day before', minutes: 1440 },
+] as const;
+
 const IDEA_MOODS = ['all', 'cozy', 'adventurous', 'creative', 'romantic', 'foodie'] as const;
 const IDEA_BUDGETS = ['all', 'free', 'low', 'medium', 'high'] as const;
 
 /**
- * Shared Calendar & Date Night Planner screen (KNOT-021..024).
+ * Shared Calendar & Date Night Planner with Event Edit, Notification Reminders, and Cycle Overlay (KNOT-021..024, KNOT-056).
  */
 export function CalendarScreen() {
   const { userId } = useAuth();
@@ -45,9 +59,10 @@ export function CalendarScreen() {
   const queryClient = useQueryClient();
   const { data: coupleState } = useCoupleConnection();
   const coupleId = coupleState?.couple?.id ?? null;
+  const partnerId = coupleState?.partner?.id ?? null;
   const partnerName = coupleState?.partner?.display_name ?? 'Partner';
 
-  const { listQuery, createEvent, deleteEvent } = useCoupleEvents(coupleId);
+  const { listQuery, createEvent, updateEvent, deleteEvent } = useCoupleEvents(coupleId);
 
   const [viewMode, setViewMode] = useState<'events' | 'ideas'>('events');
   const [filterType, setFilterType] = useState<'all' | CalendarEventType>('all');
@@ -61,14 +76,68 @@ export function CalendarScreen() {
   const [budgetFilter, setBudgetFilter] = useState<(typeof IDEA_BUDGETS)[number]>('all');
   const [ldrOnly, setLdrOnly] = useState(false);
   const [surpriseIndex, setSurpriseIndex] = useState(0);
+  const [reflectionDraft, setReflectionDraft] = useState('');
+
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [eventDate, setEventDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [startTime, setStartTime] = useState('19:30');
   const [allDay, setAllDay] = useState(false);
   const [eventType, setEventType] = useState<CalendarEventType>('date_night');
   const [location, setLocation] = useState('');
+  const [description, setDescription] = useState('');
+  const [reminderId, setReminderId] = useState<(typeof REMINDER_OFFSETS)[number]['id']>('1h');
   const [formError, setFormError] = useState<string | null>(null);
+
+  const cycleCalendarQuery = useQuery({
+    queryKey: ['calendar-cycle-overlay', userId, partnerId],
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      if (!userId) return { periodDates: new Set<string>(), ovulationDate: null as string | null };
+      const targetUserId = partnerId ?? userId;
+      const [{ data: ownSettings }, { data: ownLogs }, { data: partnerSettings }, { data: partnerLogs }] =
+        await Promise.all([
+          supabase.from('cycle_settings').select('*').eq('user_id', userId).maybeSingle(),
+          supabase
+            .from('cycle_logs')
+            .select('log_date, is_period')
+            .eq('user_id', userId)
+            .eq('is_period', true),
+          supabase.from('cycle_settings').select('*').eq('user_id', targetUserId).maybeSingle(),
+          supabase
+            .from('cycle_logs')
+            .select('log_date, is_period')
+            .eq('user_id', targetUserId)
+            .eq('is_period', true),
+        ]);
+
+      const periodDates = new Set<string>();
+      for (const row of ownLogs ?? []) periodDates.add(row.log_date);
+      if (partnerId && partnerSettings?.share_phase) {
+        for (const row of partnerLogs ?? []) periodDates.add(row.log_date);
+      }
+
+      let ovulationDate: string | null = null;
+      if (ownSettings?.share_fertility && ownLogs && ownLogs.length > 0) {
+        ovulationDate = evaluateCycleState({
+          lastPeriodStart: ownLogs[0].log_date,
+          avgCycleLength: ownSettings.avg_cycle_length,
+          avgPeriodLength: ownSettings.avg_period_length,
+          loggedCyclesCount: ownLogs.length,
+        }).ovulationDate;
+      } else if (partnerId && partnerSettings?.share_fertility && partnerLogs && partnerLogs.length > 0) {
+        ovulationDate = evaluateCycleState({
+          lastPeriodStart: partnerLogs[0].log_date,
+          avgCycleLength: partnerSettings.avg_cycle_length,
+          avgPeriodLength: partnerSettings.avg_period_length,
+          loggedCyclesCount: partnerLogs.length,
+        }).ovulationDate;
+      }
+
+      return { periodDates, ovulationDate };
+    },
+  });
 
   const ideasQuery = useQuery({
     queryKey: ['date-ideas', coupleId],
@@ -94,10 +163,14 @@ export function CalendarScreen() {
       const { error } = await supabase.from('completed_dates').insert({
         couple_id: coupleId,
         idea_id: ideaId,
+        reflection: reflectionDraft.trim() || null,
       });
       if (error) throw error;
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['date-ideas', coupleId] }),
+    onSuccess: () => {
+      setReflectionDraft('');
+      void queryClient.invalidateQueries({ queryKey: ['date-ideas', coupleId] });
+    },
   });
 
   if (!coupleId) {
@@ -133,6 +206,35 @@ export function CalendarScreen() {
     eventOwnerByDate.set(ev.event_date, prev);
   }
 
+  const scheduleReminderIfNeeded = async (eventTitle: string, dateStr: string, timeStr: string) => {
+    const offset = REMINDER_OFFSETS.find((o) => o.id === reminderId);
+    if (!offset || offset.minutes <= 0) return;
+
+    const perms = await getPermissionsAsync();
+    let granted = perms.status === 'granted';
+    if (!granted) {
+      const next = await requestPermissionsAsync();
+      granted = next.status === 'granted';
+    }
+    if (!granted) return;
+
+    const eventAt = new Date(`${dateStr}T${allDay ? '09:00' : timeStr || '19:00'}:00`);
+    const triggerAt = new Date(eventAt.getTime() - offset.minutes * 60_000);
+    if (triggerAt.getTime() <= Date.now() + 5000) return;
+
+    await scheduleNotificationAsync({
+      content: {
+        title: `Upcoming: ${eventTitle}`,
+        body: `Starts ${offset.label === '1 day before' ? 'tomorrow' : `in ${offset.label.replace(' before', '')}`}.`,
+        data: { url: '/(tabs)/calendar' },
+      },
+      trigger: {
+        type: SchedulableTriggerInputTypes.DATE,
+        date: triggerAt,
+      },
+    });
+  };
+
   const exportToPhoneCalendar = async (item: {
     title: string;
     event_date: string;
@@ -165,6 +267,41 @@ export function CalendarScreen() {
     });
     setCalendarFeedback(`Exported "${item.title}" to phone calendar.`);
   };
+
+  const openCreateSheet = () => {
+    setEditingEventId(null);
+    setTitle('');
+    setLocation('');
+    setDescription('');
+    setAllDay(false);
+    setStartTime('19:30');
+    setEventType('date_night');
+    setFormError(null);
+    setIsAddOpen(true);
+  };
+
+  const openEditSheet = (item: {
+    id: string;
+    title: string;
+    event_date: string;
+    event_type: string;
+    location: string | null;
+    description: string | null;
+    start_time: string | null;
+    all_day: boolean;
+  }) => {
+    setEditingEventId(item.id);
+    setTitle(item.title);
+    setEventDate(item.event_date);
+    setEventType((item.event_type as CalendarEventType) || 'event');
+    setLocation(item.location ?? '');
+    setDescription(item.description ?? '');
+    setStartTime(item.start_time ?? '19:30');
+    setAllDay(item.all_day);
+    setFormError(null);
+    setIsAddOpen(true);
+  };
+
   const filteredIdeas = (ideasQuery.data?.ideas ?? []).filter(
     (idea) =>
       (moodFilter === 'all' || idea.mood === moodFilter) &&
@@ -185,16 +322,35 @@ export function CalendarScreen() {
     }
     setFormError(null);
     try {
-      await createEvent.mutateAsync({
-        title,
-        eventDate,
-        eventType,
-        location,
-        startTime,
-        allDay,
-      });
+      if (editingEventId) {
+        await updateEvent.mutateAsync({
+          id: editingEventId,
+          title,
+          eventDate,
+          eventType,
+          location,
+          startTime,
+          allDay,
+          description,
+        });
+        setCalendarFeedback('Event updated.');
+      } else {
+        await createEvent.mutateAsync({
+          title,
+          eventDate,
+          eventType,
+          location,
+          startTime,
+          allDay,
+          description,
+        });
+        await scheduleReminderIfNeeded(title.trim(), eventDate.trim(), startTime.trim());
+        setCalendarFeedback('Event saved to shared calendar.');
+      }
+      setEditingEventId(null);
       setTitle('');
       setLocation('');
+      setDescription('');
       setIsAddOpen(false);
     } catch (err) {
       setFormError(formatSupabaseError(err, 'Unable to save event.'));
@@ -268,6 +424,14 @@ export function CalendarScreen() {
                 </Pressable>
               </ScrollView>
 
+              <TextInput
+                style={styles.input}
+                placeholder="Reflection note when marking done (optional)"
+                placeholderTextColor={knotTheme.textMuted}
+                value={reflectionDraft}
+                onChangeText={setReflectionDraft}
+              />
+
               <Pressable
                 style={styles.surpriseButton}
                 onPress={() => setSurpriseIndex((prev) => prev + 1)}>
@@ -278,7 +442,7 @@ export function CalendarScreen() {
               {surpriseIdea ? (
                 <View style={styles.surpriseCard}>
                   <Text style={styles.eventDate}>
-                    TONIGHT&apos;S PICK · {surpriseIdea.mood.toUpperCase()} · {surpriseIdea.duration_mins}m
+                    Tonight’s pick · {surpriseIdea.mood} · {surpriseIdea.duration_mins}m
                   </Text>
                   <Text style={styles.eventTitle}>{surpriseIdea.title}</Text>
                   <Text style={styles.mutedText}>{surpriseIdea.description}</Text>
@@ -292,7 +456,7 @@ export function CalendarScreen() {
                 <View key={idea.id} style={styles.ideaCard}>
                   <View style={styles.eventHeader}>
                     <Text style={styles.eventDate}>
-                      {idea.mood.toUpperCase()} · {idea.budget} · {idea.duration_mins} min
+                      {idea.mood} · {idea.budget} · {idea.duration_mins} min
                     </Text>
                     {idea.ldr_friendly ? <Text style={styles.ownerBadge}>LDR ok</Text> : null}
                   </View>
@@ -302,6 +466,7 @@ export function CalendarScreen() {
                     <Pressable
                       style={styles.filterChip}
                       onPress={() => {
+                        setEditingEventId(null);
                         setTitle(idea.title);
                         setEventType('date_night');
                         setIsAddOpen(true);
@@ -350,7 +515,7 @@ export function CalendarScreen() {
                 })}
               </ScrollView>
 
-              <Pressable style={styles.addButton} onPress={() => setIsAddOpen(true)}>
+              <Pressable style={styles.addButton} onPress={openCreateSheet}>
                 <Text style={styles.addButtonText}>+ Event</Text>
               </Pressable>
             </View>
@@ -398,6 +563,8 @@ export function CalendarScreen() {
                   const dayNum = idx + 1;
                   const iso = `${monthPrefix}-${String(dayNum).padStart(2, '0')}`;
                   const markers = eventOwnerByDate.get(iso);
+                  const isPeriodDay = cycleCalendarQuery.data?.periodDates.has(iso) ?? false;
+                  const isOvulationDay = cycleCalendarQuery.data?.ovulationDate === iso;
                   const active = selectedDay === iso;
                   return (
                     <Pressable
@@ -411,6 +578,8 @@ export function CalendarScreen() {
                       <View style={styles.dotsRow}>
                         {markers?.mine ? <View style={[styles.dot, { backgroundColor: knotTheme.coral }]} /> : null}
                         {markers?.partner ? <View style={[styles.dot, { backgroundColor: knotTheme.plum }]} /> : null}
+                        {isPeriodDay ? <View style={[styles.dot, { backgroundColor: knotTheme.coralInk }]} /> : null}
+                        {isOvulationDay ? <View style={[styles.dot, { backgroundColor: knotTheme.success }]} /> : null}
                       </View>
                     </Pressable>
                   );
@@ -451,6 +620,9 @@ export function CalendarScreen() {
                         <Text style={styles.ownerBadge}>{isMine ? 'You' : partnerName}</Text>
                       </View>
                       <Text style={styles.eventTitle}>{item.title}</Text>
+                      {item.description ? (
+                        <Text style={styles.mutedText}>{item.description}</Text>
+                      ) : null}
                       {item.location ? (
                         <View style={styles.iconRow}>
                           <KnotIcon name="pin" size={14} color={knotTheme.textSecondary} />
@@ -464,6 +636,13 @@ export function CalendarScreen() {
                           style={styles.filterChip}
                           onPress={() => void exportToPhoneCalendar(item)}>
                           <Text style={styles.filterText}>Add to phone</Text>
+                        </Pressable>
+                        <Pressable
+                          hitSlop={knotHitSlop}
+                          accessibilityRole="button"
+                          style={styles.filterChip}
+                          onPress={() => openEditSheet(item)}>
+                          <Text style={styles.filterText}>Edit</Text>
                         </Pressable>
                         {isMine ? (
                           <Pressable
@@ -486,7 +665,7 @@ export function CalendarScreen() {
 
       <KnotBottomSheet
         visible={isAddOpen}
-        title="New calendar event"
+        title={editingEventId ? 'Edit calendar event' : 'New calendar event'}
         onDismiss={() => setIsAddOpen(false)}>
         <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
           <TextInput
@@ -541,6 +720,27 @@ export function CalendarScreen() {
             })}
           </View>
 
+          {!editingEventId ? (
+            <>
+              <Text style={styles.label}>Push reminder</Text>
+              <View style={styles.typeWrap}>
+                {REMINDER_OFFSETS.map((item) => {
+                  const active = reminderId === item.id;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
+                      onPress={() => setReminderId(item.id)}>
+                      <Text style={[styles.filterText, active && styles.filterTextActive]}>
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          ) : null}
+
           <TextInput
             style={styles.input}
             placeholder="Location (optional)"
@@ -549,14 +749,26 @@ export function CalendarScreen() {
             onChangeText={setLocation}
           />
 
+          <TextInput
+            style={styles.input}
+            placeholder="Notes (optional)"
+            placeholderTextColor={knotTheme.textMuted}
+            value={description}
+            onChangeText={setDescription}
+          />
+
           {formError ? <Text style={styles.errorText}>{formError}</Text> : null}
 
           <Pressable
-            style={[styles.primaryButton, createEvent.isPending && styles.disabledButton]}
-            disabled={createEvent.isPending}
+            style={[styles.primaryButton, (createEvent.isPending || updateEvent.isPending) && styles.disabledButton]}
+            disabled={createEvent.isPending || updateEvent.isPending}
             onPress={handleSave}>
             <Text style={styles.primaryButtonText}>
-              {createEvent.isPending ? 'Saving...' : 'Save event'}
+              {createEvent.isPending || updateEvent.isPending
+                ? 'Saving...'
+                : editingEventId
+                  ? 'Save changes'
+                  : 'Save event'}
             </Text>
           </Pressable>
         </ScrollView>
@@ -569,30 +781,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: knotTheme.background,
-  },
-  modalArea: {
-    flex: 1,
-    backgroundColor: knotTheme.background,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: knotTheme.border,
-    backgroundColor: knotTheme.surface,
-  },
-  cancelText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: knotTheme.plum,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: knotTheme.plumDeep,
   },
   scrollContent: {
     padding: 20,
@@ -622,6 +810,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: knotTheme.textSecondary,
+    textTransform: 'capitalize',
   },
   filterTextActive: {
     color: knotTheme.surface,
@@ -682,6 +871,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: knotTheme.plum,
+    textTransform: 'capitalize',
   },
   ownerBadge: {
     fontSize: 11,
@@ -706,7 +896,6 @@ const styles = StyleSheet.create({
     backgroundColor: knotTheme.dangerBg,
     borderWidth: 1,
     borderColor: knotTheme.dangerBorder,
-    marginTop: 4,
   },
   deleteText: {
     fontSize: 12,
@@ -763,6 +952,7 @@ const styles = StyleSheet.create({
   },
   modeSwitchRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   modeChip: {
@@ -787,7 +977,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: knotTheme.coral,
+    backgroundColor: knotTheme.coralButton,
     borderRadius: 12,
     paddingVertical: 11,
   },

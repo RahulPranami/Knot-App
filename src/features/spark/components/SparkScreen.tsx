@@ -1,21 +1,24 @@
 import { useAuth } from '@clerk/expo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { KnotIcon } from '@/components/KnotIcon';
+import { KnotSkeletonCard } from '@/components/KnotSkeleton';
+import { ProfileShell } from '@/features/auth/components/profile/ProfileShell';
+import { profileStyles } from '@/features/auth/components/profile/profileStyles';
 import {
   formatSupabaseError,
   useCoupleConnection,
 } from '@/features/couple/api/useCoupleConnection';
-import { ProfileShell } from '@/features/auth/components/profile/ProfileShell';
-import { profileStyles } from '@/features/auth/components/profile/profileStyles';
 import { syncAndroidWidget } from '@/lib/knotWidget';
 import { useSupabaseClient } from '@/lib/supabase';
-import { knotTheme } from '@/lib/theme';
+import { knotHitSlop, knotTheme } from '@/lib/theme';
+
+const CHALLENGE_CATEGORIES = ['all', 'romance', 'gratitude', 'fun', 'adventure', 'intimacy', 'ldr'] as const;
 
 /**
- * Spark hub: Love notes, Spark challenges, and private Wish list with mutual match reveal (KNOT-035..037).
+ * Spark hub: Love notes, filtered Spark challenges with reflections, and private Wish list (KNOT-035..037).
  */
 export function SparkScreen() {
   const { userId } = useAuth();
@@ -28,6 +31,10 @@ export function SparkScreen() {
 
   const [noteMessage, setNoteMessage] = useState('');
   const [wishTitle, setWishTitle] = useState('');
+  const [wishNotes, setWishNotes] = useState('');
+  const [challengeCategory, setChallengeCategory] = useState<(typeof CHALLENGE_CATEGORIES)[number]>('all');
+  const [reflectionDraft, setReflectionDraft] = useState('');
+  const [sparkFeedback, setSparkFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const sparkQuery = useQuery({
@@ -87,7 +94,9 @@ export function SparkScreen() {
     },
     onSuccess: () => {
       setNoteMessage('');
+      setSparkFeedback(`Love note delivered to ${partnerName}.`);
       void queryClient.invalidateQueries({ queryKey: ['spark', coupleId] });
+      void queryClient.invalidateQueries({ queryKey: ['tabs-unread-badges'] });
     },
   });
 
@@ -99,7 +108,11 @@ export function SparkScreen() {
         .eq('id', noteId);
       if (updErr) throw updErr;
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['spark', coupleId] }),
+    onSuccess: () => {
+      setSparkFeedback(`Love note from ${partnerName} archived to your keepsakes.`);
+      void queryClient.invalidateQueries({ queryKey: ['spark', coupleId] });
+      void queryClient.invalidateQueries({ queryKey: ['tabs-unread-badges'] });
+    },
   });
 
   const toggleChallenge = useMutation({
@@ -121,12 +134,19 @@ export function SparkScreen() {
       } else if (existing.status === 'in_progress') {
         const { error: updErr } = await supabase
           .from('couple_challenges')
-          .update({ status: 'done', completed_at: new Date().toISOString() })
+          .update({
+            status: 'done',
+            completed_at: new Date().toISOString(),
+            reflection: reflectionDraft.trim() || null,
+          })
           .eq('id', existing.id);
         if (updErr) throw updErr;
       }
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['spark', coupleId] }),
+    onSuccess: () => {
+      setReflectionDraft('');
+      void queryClient.invalidateQueries({ queryKey: ['spark', coupleId] });
+    },
   });
 
   const addWish = useMutation({
@@ -137,18 +157,23 @@ export function SparkScreen() {
         couple_id: coupleId,
         user_id: userId,
         title: wishTitle.trim(),
+        notes: wishNotes.trim() || null,
       });
       if (insErr) throw insErr;
       await supabase.rpc('match_couple_wishes');
     },
     onSuccess: () => {
       setWishTitle('');
+      setWishNotes('');
       void queryClient.invalidateQueries({ queryKey: ['spark', coupleId] });
     },
   });
 
   const progressMap = new Map(
     (sparkQuery.data?.progress ?? []).map((item) => [item.challenge_id, item]),
+  );
+  const filteredChallenges = (sparkQuery.data?.challenges ?? []).filter(
+    (ch) => challengeCategory === 'all' || ch.category === challengeCategory,
   );
 
   return (
@@ -158,9 +183,11 @@ export function SparkScreen() {
           <Text style={profileStyles.mutedText}>Pair with your partner first.</Text>
         </View>
       ) : sparkQuery.isLoading ? (
-        <ActivityIndicator size="small" color={knotTheme.plum} />
+        <KnotSkeletonCard lines={4} />
       ) : (
         <>
+          {sparkFeedback ? <Text style={profileStyles.statusText}>{sparkFeedback}</Text> : null}
+
           <View style={profileStyles.card}>
             <Text style={profileStyles.sectionTitle}>Send a Love Note</Text>
             <TextInput
@@ -178,7 +205,7 @@ export function SparkScreen() {
                   .catch((err) => setError(formatSupabaseError(err, 'Failed')))
               }>
               <Text style={profileStyles.primaryButtonText}>Send Love Note</Text>
-              <KnotIcon name="heart" size={16} color="#FFFFFF" filled />
+              <KnotIcon name="heart" size={16} color={knotTheme.surface} filled />
             </Pressable>
 
             {(sparkQuery.data?.notes ?? []).slice(0, 5).map((note) => {
@@ -188,7 +215,7 @@ export function SparkScreen() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <Text style={profileStyles.mutedText}>
                       {incoming ? `From ${partnerName}` : `To ${partnerName}`} ·{' '}
-                      {note.is_read ? 'Read' : 'Unread'}
+                      {note.is_read ? 'Opened' : 'Unread'}
                     </Text>
                     {note.is_read ? (
                       <KnotIcon name="check" size={13} color={knotTheme.success} />
@@ -197,9 +224,10 @@ export function SparkScreen() {
                   <Text style={{ color: knotTheme.textPrimary, fontSize: 14 }}>{note.message}</Text>
                   {incoming && !note.is_read ? (
                     <Pressable
+                      hitSlop={knotHitSlop}
                       style={profileStyles.chipButton}
                       onPress={() => void markNoteRead.mutateAsync(note.id)}>
-                      <Text style={profileStyles.chipButtonText}>Mark opened</Text>
+                      <Text style={profileStyles.chipButtonText}>Open &amp; keep note</Text>
                     </Pressable>
                   ) : null}
                 </View>
@@ -219,6 +247,13 @@ export function SparkScreen() {
               value={wishTitle}
               onChangeText={setWishTitle}
             />
+            <TextInput
+              style={profileStyles.input}
+              placeholder="Note (optional)"
+              placeholderTextColor={knotTheme.textMuted}
+              value={wishNotes}
+              onChangeText={setWishNotes}
+            />
             <Pressable
               style={profileStyles.secondaryButton}
               onPress={() =>
@@ -234,26 +269,57 @@ export function SparkScreen() {
                 <KnotIcon
                   name={wish.is_matched ? 'sparkles' : 'lock'}
                   size={16}
-                  color={wish.is_matched ? knotTheme.coral : knotTheme.plum}
+                  color={wish.is_matched ? knotTheme.coralInk : knotTheme.plum}
                 />
-                <Text style={{ fontWeight: '700', color: knotTheme.plumDeep, flex: 1 }}>
-                  {wish.is_matched ? 'Match: ' : 'Private: '}
-                  {wish.title}
-                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: '700', color: knotTheme.plumDeep }}>
+                    {wish.is_matched ? 'Match: ' : 'Private: '}
+                    {wish.title}
+                  </Text>
+                  {wish.notes ? <Text style={profileStyles.mutedText}>{wish.notes}</Text> : null}
+                </View>
               </View>
             ))}
           </View>
 
           <View style={profileStyles.card}>
             <Text style={profileStyles.sectionTitle}>Spark Challenges</Text>
-            {(sparkQuery.data?.challenges ?? []).map((ch) => {
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+              {CHALLENGE_CATEGORIES.map((cat) => {
+                const active = challengeCategory === cat;
+                return (
+                  <Pressable
+                    key={cat}
+                    style={[profileStyles.chipButton, active && styles.activeChip]}
+                    onPress={() => setChallengeCategory(cat)}>
+                    <Text style={[profileStyles.chipButtonText, active && styles.activeChipText]}>
+                      {cat}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <TextInput
+              style={profileStyles.input}
+              placeholder="Completion reflection note (optional)"
+              placeholderTextColor={knotTheme.textMuted}
+              value={reflectionDraft}
+              onChangeText={setReflectionDraft}
+            />
+            {filteredChallenges.map((ch) => {
               const prog = progressMap.get(ch.id);
               const done = Boolean(prog && prog.status !== 'in_progress');
               return (
                 <View key={ch.id} style={profileStyles.itemCard}>
-                  <Text style={{ fontWeight: '700', color: knotTheme.plumDeep }}>{ch.title}</Text>
+                  <Text style={{ fontWeight: '700', color: knotTheme.plumDeep }}>
+                    {ch.title} · {ch.category}
+                  </Text>
                   <Text style={profileStyles.mutedText}>{ch.description}</Text>
+                  {prog?.reflection ? (
+                    <Text style={profileStyles.statusText}>Note: {prog.reflection}</Text>
+                  ) : null}
                   <Pressable
+                    hitSlop={knotHitSlop}
                     style={[profileStyles.chipButton, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}
                     onPress={() =>
                       void toggleChallenge.mutateAsync({ challengeId: ch.id, existing: prog })
@@ -278,3 +344,16 @@ export function SparkScreen() {
     </ProfileShell>
   );
 }
+
+const styles = StyleSheet.create({
+  chipRow: {
+    gap: 8,
+  },
+  activeChip: {
+    backgroundColor: knotTheme.plum,
+    borderColor: knotTheme.plum,
+  },
+  activeChipText: {
+    color: knotTheme.surface,
+  },
+});

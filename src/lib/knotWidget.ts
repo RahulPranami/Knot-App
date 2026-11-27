@@ -6,7 +6,7 @@ export interface KnotWidgetSnapshot {
   streak?: string;
   prompt?: string;
   petName?: string;
-  bondScore?: number;
+  treeLabel?: string;
   houseLabel?: string;
   meetupHeadline?: string;
   meetupSubline?: string;
@@ -53,7 +53,7 @@ export function syncAndroidWidget(snapshot: KnotWidgetSnapshot): boolean {
       streak,
       prompt,
       snapshot.petName ?? 'Mochi',
-      snapshot.bondScore !== undefined ? `${snapshot.bondScore}/100` : '72/100',
+      snapshot.treeLabel ?? 'Sprout tree',
       snapshot.houseLabel ?? mood,
       snapshot.meetupHeadline ?? 'Plan next meetup',
       snapshot.meetupSubline ?? 'Open Calendar or LDR toolkit',

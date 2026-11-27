@@ -109,6 +109,8 @@ export function MoreHubScreen() {
   const bundle = todayQuery.data;
   const petName = bundle?.bondWorld?.pet_name ?? 'Mochi';
   const bondScore = bundle?.bondWorld?.bond_score ?? 72;
+  const treeStage = bundle?.bondWorld?.tree_stage ?? 'sprout';
+  const treeLabel = `${treeStage.charAt(0).toUpperCase()}${treeStage.slice(1)} tree`;
   const petMood = (bundle?.bondWorld?.pet_mood ?? 'content') as PetMood;
   const inConflict = bundle?.bondWorld?.in_conflict ?? false;
   const streakCount = bundle?.streak?.current_streak ?? 0;
@@ -141,7 +143,7 @@ export function MoreHubScreen() {
     streak: String(streakCount),
     prompt: bundle?.question?.text ?? 'Open Knot to answer today’s question together.',
     petName,
-    bondScore,
+    treeLabel,
     houseLabel: guidance.houseLabel,
     meetupHeadline,
     meetupSubline,
@@ -211,7 +213,7 @@ export function MoreHubScreen() {
             <View style={[styles.widgetPreview, styles.widgetHalf]}>
               <View style={styles.widgetHeader}>
                 <Text style={styles.widgetTitle}>{widgetSnapshot.petName}</Text>
-                <Text style={styles.widgetStreak}>{widgetSnapshot.bondScore}/100</Text>
+                <Text style={styles.widgetStreak}>{widgetSnapshot.treeLabel}</Text>
               </View>
               <Text style={styles.widgetPrompt} numberOfLines={2}>
                 {widgetSnapshot.houseLabel}

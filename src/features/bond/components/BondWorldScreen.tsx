@@ -301,6 +301,7 @@ export function BondWorldScreen() {
                 treeStage={treeStage}
                 petType={petType}
                 petMood={petMood}
+                isLdr={Boolean(coupleState?.couple?.is_long_distance)}
                 width={300}
                 height={156}
               />

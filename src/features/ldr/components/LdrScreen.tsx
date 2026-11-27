@@ -2,36 +2,36 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { ProfileShell } from '@/features/auth/components/profile/ProfileShell';
+import { profileStyles } from '@/features/auth/components/profile/profileStyles';
 import {
   formatSupabaseError,
   useCoupleConnection,
 } from '@/features/couple/api/useCoupleConnection';
-import { ProfileShell } from '@/features/auth/components/profile/ProfileShell';
-import { profileStyles } from '@/features/auth/components/profile/profileStyles';
 import { syncAndroidWidget } from '@/lib/knotWidget';
 import { useSupabaseClient } from '@/lib/supabase';
-import { knotTabularNumbers, knotTheme } from '@/lib/theme';
+import { knotHitSlop, knotTabularNumbers, knotTheme } from '@/lib/theme';
 
-function formatZoneClock(timezone: string, now: Date): string {
+function formatZoneClock(timezone: string, date: Date): string {
   try {
     return new Intl.DateTimeFormat('en-US', {
       timeZone: timezone,
       hour: '2-digit',
       minute: '2-digit',
       hour12: true,
-    }).format(now);
+    }).format(date);
   } catch {
     return 'Invalid timezone';
   }
 }
 
-function getZoneHour(timezone: string, now: Date): number | null {
+function getZoneHour(timezone: string, date: Date): number | null {
   try {
     const str = new Intl.DateTimeFormat('en-US', {
       timeZone: timezone,
       hour: 'numeric',
       hour12: false,
-    }).format(now);
+    }).format(date);
     return Number(str);
   } catch {
     return null;
@@ -39,7 +39,7 @@ function getZoneHour(timezone: string, now: Date): number | null {
 }
 
 /**
- * Long-Distance Toolkit: live meetup countdown + dual timezone clocks + 07:00-23:00 call overlap (KNOT-038..040).
+ * Long-Distance Toolkit: prefilled LDR config, distance, meetup countdown, and custom time slot converter (KNOT-038..040).
  */
 export function LdrScreen() {
   const supabase = useSupabaseClient();
@@ -48,10 +48,13 @@ export function LdrScreen() {
   const coupleId = coupleState?.couple?.id ?? null;
 
   const [now, setNow] = useState(() => new Date());
-  const [meetupDate, setMeetupDate] = useState('');
-  const [zoneA, setZoneA] = useState('Asia/Kolkata');
-  const [zoneB, setZoneB] = useState('America/New_York');
+  const [hourOffset, setHourOffset] = useState(0);
+  const [meetupDate, setMeetupDate] = useState<string | null>(null);
+  const [zoneA, setZoneA] = useState<string | null>(null);
+  const [zoneB, setZoneB] = useState<string | null>(null);
+  const [distanceKm, setDistanceKm] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
@@ -73,28 +76,44 @@ export function LdrScreen() {
     },
   });
 
+  const meetupInputValue = meetupDate ?? (ldrQuery.data?.next_meetup_at ? ldrQuery.data.next_meetup_at.slice(0, 10) : '');
+  const zoneAInputValue = zoneA ?? ldrQuery.data?.partner_a_timezone ?? 'Asia/Kolkata';
+  const zoneBInputValue = zoneB ?? ldrQuery.data?.partner_b_timezone ?? 'America/New_York';
+  const distanceInputValue =
+    distanceKm ??
+    (ldrQuery.data?.distance_km !== null && ldrQuery.data?.distance_km !== undefined
+      ? String(ldrQuery.data.distance_km)
+      : '');
+
   const saveConfig = useMutation({
     mutationFn: async () => {
       if (!coupleId) throw new Error('Couple required');
-      const isoMeetup = /^\d{4}-\d{2}-\d{2}$/.test(meetupDate.trim())
-        ? `${meetupDate.trim()}T09:00:00Z`
+      const isoMeetup = /^\d{4}-\d{2}-\d{2}$/.test(meetupInputValue.trim())
+        ? `${meetupInputValue.trim()}T09:00:00Z`
         : ldrQuery.data?.next_meetup_at ?? null;
+      const parsedDistance = distanceInputValue.trim() ? Number(distanceInputValue) : null;
       const { error: upErr } = await supabase.from('ldr_config').upsert({
         couple_id: coupleId,
-        partner_a_timezone: zoneA.trim() || 'Asia/Kolkata',
-        partner_b_timezone: zoneB.trim() || 'Asia/Kolkata',
+        partner_a_timezone: zoneAInputValue.trim() || 'Asia/Kolkata',
+        partner_b_timezone: zoneBInputValue.trim() || 'Asia/Kolkata',
         next_meetup_at: isoMeetup,
+        distance_km: parsedDistance && Number.isFinite(parsedDistance) ? parsedDistance : null,
         updated_at: new Date().toISOString(),
       });
       if (upErr) throw upErr;
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['ldr', coupleId] }),
+    onSuccess: () => {
+      setError(null);
+      setSavedNotice('LDR schedule saved.');
+      void queryClient.invalidateQueries({ queryKey: ['ldr', coupleId] });
+    },
   });
 
-  const activeZoneA = ldrQuery.data?.partner_a_timezone ?? zoneA;
-  const activeZoneB = ldrQuery.data?.partner_b_timezone ?? zoneB;
-  const hourA = getZoneHour(activeZoneA, now);
-  const hourB = getZoneHour(activeZoneB, now);
+  const activeZoneA = zoneAInputValue;
+  const activeZoneB = zoneBInputValue;
+  const previewTime = new Date(now.getTime() + hourOffset * 3_600_000);
+  const hourA = getZoneHour(activeZoneA, previewTime);
+  const hourB = getZoneHour(activeZoneB, previewTime);
   const isGoodCallWindow =
     hourA !== null && hourB !== null && hourA >= 7 && hourA <= 23 && hourB >= 7 && hourB <= 23;
 
@@ -110,34 +129,67 @@ export function LdrScreen() {
   useEffect(() => {
     if (!coupleId || !targetMs) return;
     syncAndroidWidget({
-      meetupHeadline: `${days}d · ${hours}h until meetup`,
+      meetupHeadline: diffSec === 0 ? 'Reunion day' : `${days}d · ${hours}h until meetup`,
       meetupSubline: `${activeZoneA.split('/')[1] ?? activeZoneA} · ${activeZoneB.split('/')[1] ?? activeZoneB}`,
     });
-  }, [activeZoneA, activeZoneB, coupleId, days, hours, targetMs]);
+  }, [activeZoneA, activeZoneB, coupleId, days, diffSec, hours, targetMs]);
 
   return (
     <ProfileShell title="LDR Toolkit">
       <View style={profileStyles.card}>
         <Text style={profileStyles.sectionTitle}>Next meetup countdown</Text>
         {targetMs ? (
-          <Text style={styles.countdown}>
-            {days}d · {hours}h · {mins}m · {secs}s
-          </Text>
+          diffSec === 0 ? (
+            <Text style={styles.countdown}>Today is reunion day.</Text>
+          ) : (
+            <Text style={styles.countdown}>
+              {days}d · {hours}h · {mins}m · {secs}s
+            </Text>
+          )
         ) : (
           <Text style={profileStyles.mutedText}>Set your next meetup date below (YYYY-MM-DD).</Text>
         )}
+        {ldrQuery.data?.distance_km ? (
+          <Text style={profileStyles.mutedText}>
+            Distance bridged: {ldrQuery.data.distance_km.toLocaleString()} km apart
+          </Text>
+        ) : null}
       </View>
 
       <View style={profileStyles.card}>
-        <Text style={profileStyles.sectionTitle}>Dual timezone clocks</Text>
+        <View style={profileStyles.itemRow}>
+          <Text style={profileStyles.sectionTitle}>
+            Dual clocks {hourOffset === 0 ? '(Live)' : `(${hourOffset > 0 ? `+${hourOffset}h` : `${hourOffset}h`})`}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <Pressable
+              hitSlop={knotHitSlop}
+              style={profileStyles.chipButton}
+              onPress={() => setHourOffset((h) => h - 1)}>
+              <Text style={profileStyles.chipButtonText}>-1h</Text>
+            </Pressable>
+            <Pressable
+              hitSlop={knotHitSlop}
+              style={profileStyles.chipButton}
+              onPress={() => setHourOffset(0)}>
+              <Text style={profileStyles.chipButtonText}>Now</Text>
+            </Pressable>
+            <Pressable
+              hitSlop={knotHitSlop}
+              style={profileStyles.chipButton}
+              onPress={() => setHourOffset((h) => h + 1)}>
+              <Text style={profileStyles.chipButtonText}>+1h</Text>
+            </Pressable>
+          </View>
+        </View>
         <View style={styles.clockRow}>
           <View style={styles.clockBox}>
             <Text style={profileStyles.mutedText}>{activeZoneA}</Text>
-            <Text style={styles.clockTime}>{formatZoneClock(activeZoneA, now)}</Text>
+            <Text style={styles.clockTime}>{formatZoneClock(activeZoneA, previewTime)}</Text>
           </View>
           <View style={styles.clockBox}>
             <Text style={profileStyles.mutedText}>{activeZoneB}</Text>
-            <Text style={styles.clockTime}>{formatZoneClock(activeZoneB, now)}</Text>
+            <Text style={styles.clockTime}>{formatZoneClock(activeZoneB, previewTime)}</Text>
           </View>
         </View>
         <Text style={isGoodCallWindow ? profileStyles.statusText : profileStyles.mutedText}>
@@ -153,24 +205,33 @@ export function LdrScreen() {
           style={profileStyles.input}
           placeholder="Next meetup date (YYYY-MM-DD)"
           placeholderTextColor={knotTheme.textMuted}
-          value={meetupDate}
+          value={meetupInputValue}
           onChangeText={setMeetupDate}
+        />
+        <TextInput
+          style={profileStyles.input}
+          keyboardType="numeric"
+          placeholder="Distance in km (optional, e.g., 12400)"
+          placeholderTextColor={knotTheme.textMuted}
+          value={distanceInputValue}
+          onChangeText={setDistanceKm}
         />
         <TextInput
           style={profileStyles.input}
           placeholder="Your IANA timezone (e.g., Asia/Kolkata)"
           placeholderTextColor={knotTheme.textMuted}
-          value={zoneA}
+          value={zoneAInputValue}
           onChangeText={setZoneA}
         />
         <TextInput
           style={profileStyles.input}
           placeholder="Partner timezone (e.g., America/New_York)"
           placeholderTextColor={knotTheme.textMuted}
-          value={zoneB}
+          value={zoneBInputValue}
           onChangeText={setZoneB}
         />
         {error ? <Text style={profileStyles.errorText}>{error}</Text> : null}
+        {savedNotice ? <Text style={profileStyles.statusText}>{savedNotice}</Text> : null}
         <Pressable
           style={profileStyles.primaryButton}
           onPress={() =>
@@ -206,6 +267,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   clockTime: {
+    ...knotTabularNumbers,
     fontSize: 18,
     fontWeight: '700',
     color: knotTheme.plumDeep,

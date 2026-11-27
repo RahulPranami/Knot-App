@@ -23,7 +23,7 @@ import {
 } from '@/features/couple/api/useCoupleConnection';
 import { decodeBase64Bytes } from '@/lib/base64';
 import { useSupabaseClient } from '@/lib/supabase';
-import { knotTabularNumbers, knotTheme } from '@/lib/theme';
+import { knotHitSlop, knotTabularNumbers, knotTheme } from '@/lib/theme';
 
 const VALID_FINANCE_ICONS = new Set<KnotIconName>([
   'cart',
@@ -45,8 +45,14 @@ function resolveFinanceIcon(rawIcon: string | null | undefined, fallback: KnotIc
   return fallback;
 }
 
+function shiftMonth(ym: string, delta: number): string {
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
 /**
- * Shared Finance dashboard, quick expense logger, category budgets, and savings goals (KNOT-026..029).
+ * Shared Finance dashboard with month switcher, category budgets, paid-by + custom splits, and savings goals (KNOT-026..030).
  */
 export function FinanceScreen() {
   const { userId } = useAuth();
@@ -58,15 +64,25 @@ export function FinanceScreen() {
   const partnerName = coupleState?.partner?.display_name ?? 'Partner';
   const currency = coupleState?.couple?.currency_code ?? 'INR';
 
+  const [selectedMonth, setSelectedMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [isExpenseOpen, setIsExpenseOpen] = useState(false);
+  const [editingBudgetCat, setEditingBudgetCat] = useState<{
+    id: string;
+    name: string;
+    budget: string;
+  } | null>(null);
   const [title, setTitle] = useState('');
   const [amountText, setAmountText] = useState('');
+  const [expenseDate, setExpenseDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [paidByPartner, setPaidByPartner] = useState(false);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
-  const [splitType, setSplitType] = useState<'equal' | 'one_person'>('equal');
+  const [splitType, setSplitType] = useState<'equal' | 'custom' | 'one_person'>('equal');
+  const [customRatioText, setCustomRatioText] = useState('50');
   const [receiptBase64, setReceiptBase64] = useState<string | null>(null);
   const [receiptMime, setReceiptMime] = useState<string>('image/jpeg');
   const [goalTitle, setGoalTitle] = useState('');
   const [goalTarget, setGoalTarget] = useState('');
+  const [goalContribution, setGoalContribution] = useState('500');
   const [formError, setFormError] = useState<string | null>(null);
 
   const financeQuery = useQuery({
@@ -80,13 +96,13 @@ export function FinanceScreen() {
         { data: goals, error: goalErr },
         { data: settlements, error: setErr },
       ] = await Promise.all([
-        supabase.from('finance_categories').select('*').eq('couple_id', coupleId),
+        supabase.from('finance_categories').select('*').eq('couple_id', coupleId).order('name'),
         supabase
           .from('expenses')
           .select('*')
           .eq('couple_id', coupleId)
           .order('expense_date', { ascending: false })
-          .limit(40),
+          .limit(200),
         supabase.from('savings_goals').select('*').eq('couple_id', coupleId),
         supabase
           .from('settlements')
@@ -141,6 +157,16 @@ export function FinanceScreen() {
       if (!title.trim() || !Number.isFinite(amount) || amount <= 0) {
         throw new Error('Enter a valid description and positive amount.');
       }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(expenseDate.trim())) {
+        throw new Error('Use YYYY-MM-DD expense date.');
+      }
+
+      const ratio =
+        splitType === 'equal'
+          ? 0.5
+          : splitType === 'custom'
+            ? Math.min(1, Math.max(0, (Number(customRatioText) || 50) / 100))
+            : 1;
 
       let uploadedPath: string | null = null;
       if (receiptBase64) {
@@ -155,14 +181,17 @@ export function FinanceScreen() {
         if (upErr) throw upErr;
       }
 
+      const payerId = paidByPartner && partnerId ? partnerId : userId;
       const { error } = await supabase.from('expenses').insert({
         couple_id: coupleId,
-        paid_by: userId,
+        paid_by: payerId,
         category_id: selectedCategoryId,
         title: title.trim(),
         amount,
         currency,
+        expense_date: expenseDate.trim(),
         split_type: splitType,
+        split_ratio: ratio,
         receipt_path: uploadedPath,
       });
       if (error) throw error;
@@ -170,8 +199,25 @@ export function FinanceScreen() {
     onSuccess: () => {
       setTitle('');
       setAmountText('');
+      setPaidByPartner(false);
       setReceiptBase64(null);
       setIsExpenseOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ['finance', coupleId] });
+    },
+  });
+
+  const saveCategoryBudget = useMutation({
+    mutationFn: async () => {
+      if (!editingBudgetCat) return;
+      const budget = Number(editingBudgetCat.budget);
+      const { error } = await supabase
+        .from('finance_categories')
+        .update({ budget_amount: Number.isFinite(budget) && budget > 0 ? budget : null })
+        .eq('id', editingBudgetCat.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setEditingBudgetCat(null);
       void queryClient.invalidateQueries({ queryKey: ['finance', coupleId] });
     },
   });
@@ -227,18 +273,28 @@ export function FinanceScreen() {
   });
 
   const categories = financeQuery.data?.categories ?? [];
-  const expenses = financeQuery.data?.expenses ?? [];
+  const allExpenses = financeQuery.data?.expenses ?? [];
+  const monthExpenses = allExpenses.filter((e) => e.expense_date.startsWith(selectedMonth));
   const goals = financeQuery.data?.goals ?? [];
   const settlements = financeQuery.data?.settlements ?? [];
   const receiptUrls = financeQuery.data?.receiptUrls ?? new Map<string, string>();
 
-  let totalSpent = 0;
+  let monthTotalSpent = 0;
+  const spentByCategory = new Map<string, number>();
+  for (const exp of monthExpenses) {
+    const amt = Number(exp.amount);
+    monthTotalSpent += amt;
+    if (exp.category_id) {
+      spentByCategory.set(exp.category_id, (spentByCategory.get(exp.category_id) ?? 0) + amt);
+    }
+  }
+
   let myNetBalance = 0;
-  for (const exp of expenses) {
-    totalSpent += Number(exp.amount);
-    if (exp.split_type === 'equal') {
-      const half = Number(exp.amount) * 0.5;
-      myNetBalance += exp.paid_by === userId ? half : -half;
+  for (const exp of allExpenses) {
+    const amt = Number(exp.amount);
+    if (exp.split_type === 'equal' || exp.split_type === 'custom') {
+      const share = amt * (Number(exp.split_ratio) || 0.5);
+      myNetBalance += exp.paid_by === userId ? amt - share : -share;
     }
   }
   for (const st of settlements) {
@@ -257,9 +313,25 @@ export function FinanceScreen() {
       ) : (
         <>
           <View style={profileStyles.card}>
-            <Text style={profileStyles.sectionTitle}>Monthly summary ({currency})</Text>
+            <View style={profileStyles.itemRow}>
+              <Text style={profileStyles.sectionTitle}>Month ({selectedMonth})</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Pressable
+                  hitSlop={knotHitSlop}
+                  style={profileStyles.chipButton}
+                  onPress={() => setSelectedMonth((prev) => shiftMonth(prev, -1))}>
+                  <Text style={profileStyles.chipButtonText}>‹</Text>
+                </Pressable>
+                <Pressable
+                  hitSlop={knotHitSlop}
+                  style={profileStyles.chipButton}
+                  onPress={() => setSelectedMonth((prev) => shiftMonth(prev, 1))}>
+                  <Text style={profileStyles.chipButtonText}>›</Text>
+                </Pressable>
+              </View>
+            </View>
             <Text style={styles.totalAmount}>
-              {currency} {totalSpent.toFixed(0)}
+              {currency} {monthTotalSpent.toFixed(0)}
             </Text>
             <Text style={profileStyles.mutedText}>
               {myNetBalance > 0.5
@@ -284,11 +356,57 @@ export function FinanceScreen() {
           </View>
 
           <View style={profileStyles.card}>
-            <Text style={profileStyles.sectionTitle}>Recent expenses</Text>
-            {expenses.length === 0 ? (
-              <Text style={profileStyles.mutedText}>No expenses logged yet.</Text>
+            <Text style={profileStyles.sectionTitle}>Category budgets</Text>
+            {categories.map((cat) => {
+              const spent = spentByCategory.get(cat.id) ?? 0;
+              const budget = cat.budget_amount ? Number(cat.budget_amount) : 0;
+              const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
+              return (
+                <View key={cat.id} style={profileStyles.itemCard}>
+                  <View style={profileStyles.itemRow}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                      <KnotIcon name={resolveFinanceIcon(cat.icon, 'box')} size={15} color={knotTheme.plum} />
+                      <Text style={styles.itemTitle}>{cat.name}</Text>
+                    </View>
+                    <Pressable
+                      hitSlop={knotHitSlop}
+                      style={profileStyles.chipButton}
+                      onPress={() =>
+                        setEditingBudgetCat({
+                          id: cat.id,
+                          name: cat.name,
+                          budget: budget > 0 ? String(budget) : '',
+                        })
+                      }>
+                      <Text style={profileStyles.chipButtonText}>
+                        {budget > 0 ? `${currency} ${spent.toFixed(0)}/${budget.toFixed(0)}` : 'Set budget'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                  {budget > 0 ? (
+                    <View style={styles.progressTrack}>
+                      <View
+                        style={[
+                          styles.progressFill,
+                          {
+                            width: `${pct}%`,
+                            backgroundColor: spent > budget ? knotTheme.danger : knotTheme.coral,
+                          },
+                        ]}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+
+          <View style={profileStyles.card}>
+            <Text style={profileStyles.sectionTitle}>Expenses in {selectedMonth}</Text>
+            {monthExpenses.length === 0 ? (
+              <Text style={profileStyles.mutedText}>No expenses logged for this month yet.</Text>
             ) : (
-              expenses.slice(0, 10).map((exp) => {
+              monthExpenses.slice(0, 15).map((exp) => {
                 const receiptUrl = exp.receipt_path ? receiptUrls.get(exp.receipt_path) : null;
                 return (
                   <View key={exp.id} style={profileStyles.itemCard}>
@@ -300,7 +418,9 @@ export function FinanceScreen() {
                     </View>
                     <Text style={profileStyles.mutedText}>
                       {exp.expense_date} · Paid by {exp.paid_by === userId ? 'You' : partnerName} ·{' '}
-                      {exp.split_type === 'equal' ? 'Split 50/50' : 'Personal'}
+                      {exp.split_type === 'one_person'
+                        ? 'Personal'
+                        : `${Math.round((Number(exp.split_ratio) || 0.5) * 100)}% split`}
                     </Text>
                     {receiptUrl ? (
                       <Image
@@ -317,11 +437,20 @@ export function FinanceScreen() {
 
           <View style={profileStyles.card}>
             <Text style={profileStyles.sectionTitle}>Shared savings goals</Text>
+            <TextInput
+              style={profileStyles.input}
+              keyboardType="numeric"
+              placeholder={`Contribution amount (${currency})`}
+              placeholderTextColor={knotTheme.textMuted}
+              value={goalContribution}
+              onChangeText={setGoalContribution}
+            />
             {goals.map((goal) => {
               const pct = Math.min(
                 100,
                 Math.round((Number(goal.current_amount) / Math.max(1, Number(goal.target_amount))) * 100),
               );
+              const contribDelta = Math.max(1, Number(goalContribution) || 500);
               return (
                 <View key={goal.id} style={profileStyles.itemCard}>
                   <View style={profileStyles.itemRow}>
@@ -343,8 +472,10 @@ export function FinanceScreen() {
                   </View>
                   <Pressable
                     style={profileStyles.chipButton}
-                    onPress={() => void contributeGoal.mutateAsync({ goalId: goal.id, delta: 500 })}>
-                    <Text style={profileStyles.chipButtonText}>+ Add {currency} 500</Text>
+                    onPress={() => void contributeGoal.mutateAsync({ goalId: goal.id, delta: contribDelta })}>
+                    <Text style={profileStyles.chipButtonText}>
+                      + Add {currency} {contribDelta}
+                    </Text>
                   </Pressable>
                 </View>
               );
@@ -379,6 +510,27 @@ export function FinanceScreen() {
       )}
 
       <KnotBottomSheet
+        visible={Boolean(editingBudgetCat)}
+        title={`Budget · ${editingBudgetCat?.name ?? ''}`}
+        onDismiss={() => setEditingBudgetCat(null)}>
+        <View style={{ gap: 12 }}>
+          <TextInput
+            style={profileStyles.input}
+            keyboardType="numeric"
+            placeholder={`Monthly budget (${currency})`}
+            placeholderTextColor={knotTheme.textMuted}
+            value={editingBudgetCat?.budget ?? ''}
+            onChangeText={(text) =>
+              setEditingBudgetCat((prev) => (prev ? { ...prev, budget: text } : null))
+            }
+          />
+          <Pressable style={profileStyles.primaryButton} onPress={() => void saveCategoryBudget.mutateAsync()}>
+            <Text style={profileStyles.primaryButtonText}>Save monthly budget</Text>
+          </Pressable>
+        </View>
+      </KnotBottomSheet>
+
+      <KnotBottomSheet
         visible={isExpenseOpen}
         title="Log expense"
         onDismiss={() => setIsExpenseOpen(false)}>
@@ -398,6 +550,34 @@ export function FinanceScreen() {
             value={title}
             onChangeText={setTitle}
           />
+          <TextInput
+            style={profileStyles.input}
+            placeholder="YYYY-MM-DD"
+            placeholderTextColor={knotTheme.textMuted}
+            value={expenseDate}
+            onChangeText={setExpenseDate}
+          />
+
+          <Text style={profileStyles.sectionLabel}>Who paid</Text>
+          <View style={profileStyles.inlineActions}>
+            <Pressable
+              style={[profileStyles.chipButton, !paidByPartner && styles.activeChip]}
+              onPress={() => setPaidByPartner(false)}>
+              <Text style={[profileStyles.chipButtonText, !paidByPartner && styles.activeChipText]}>
+                You
+              </Text>
+            </Pressable>
+            {partnerId ? (
+              <Pressable
+                style={[profileStyles.chipButton, paidByPartner && styles.activeChip]}
+                onPress={() => setPaidByPartner(true)}>
+                <Text style={[profileStyles.chipButtonText, paidByPartner && styles.activeChipText]}>
+                  {partnerName}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+
           <Text style={profileStyles.sectionLabel}>Category</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
             {categories.map((cat) => {
@@ -429,7 +609,14 @@ export function FinanceScreen() {
               style={[profileStyles.chipButton, splitType === 'equal' && styles.activeChip]}
               onPress={() => setSplitType('equal')}>
               <Text style={[profileStyles.chipButtonText, splitType === 'equal' && styles.activeChipText]}>
-                Split 50/50
+                50/50
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[profileStyles.chipButton, splitType === 'custom' && styles.activeChip]}
+              onPress={() => setSplitType('custom')}>
+              <Text style={[profileStyles.chipButtonText, splitType === 'custom' && styles.activeChipText]}>
+                Custom %
               </Text>
             </Pressable>
             <Pressable
@@ -448,6 +635,17 @@ export function FinanceScreen() {
               </Text>
             </Pressable>
           </View>
+
+          {splitType === 'custom' ? (
+            <TextInput
+              style={profileStyles.input}
+              keyboardType="numeric"
+              placeholder="Other partner share % (e.g., 30)"
+              placeholderTextColor={knotTheme.textMuted}
+              value={customRatioText}
+              onChangeText={setCustomRatioText}
+            />
+          ) : null}
 
           {formError ? <Text style={profileStyles.errorText}>{formError}</Text> : null}
 

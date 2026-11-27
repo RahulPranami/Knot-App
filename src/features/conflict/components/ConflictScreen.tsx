@@ -1,19 +1,35 @@
 import { useAuth } from '@clerk/expo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { KnotSkeletonCard } from '@/components/KnotSkeleton';
+import { ProfileShell } from '@/features/auth/components/profile/ProfileShell';
+import { profileStyles } from '@/features/auth/components/profile/profileStyles';
 import {
   formatSupabaseError,
   useCoupleConnection,
 } from '@/features/couple/api/useCoupleConnection';
-import { ProfileShell } from '@/features/auth/components/profile/ProfileShell';
-import { profileStyles } from '@/features/auth/components/profile/profileStyles';
 import { useSupabaseClient } from '@/lib/supabase';
-import { knotTheme } from '@/lib/theme';
+import { knotHitSlop, knotTabularNumbers, knotTheme } from '@/lib/theme';
+
+const FEEL_STARTERS = ['I felt hurt when...', 'I felt overwhelmed by...', 'I felt unheard when...'];
+const NEED_STARTERS = ['What I need right now is...', 'It would help me if we...', 'I need reassurance that...'];
+const PART_STARTERS = ['My part in this was...', 'I could have handled...', 'Next time I will try...'];
+
+function formatDurationMinutes(startIso: string, endIso: string | null): string {
+  if (!endIso) return 'Resolved';
+  const mins = Math.max(1, Math.round((new Date(endIso).getTime() - new Date(startIso).getTime()) / 60_000));
+  if (mins >= 60) {
+    const hrs = Math.floor(mins / 60);
+    const rem = mins % 60;
+    return `${hrs}h ${rem}m to resolve`;
+  }
+  return `${mins}m to resolve`;
+}
 
 /**
- * Conflict resolution with cooldown timer, 3-step locked repair prompts, and rule-based pattern insight (KNOT-031..034, KNOT-060).
+ * Conflict resolution with cooldown timer, sentence starters, 3-step locked repair prompts, and time-to-resolve history (KNOT-031..034).
  */
 export function ConflictScreen() {
   const { userId } = useAuth();
@@ -200,14 +216,14 @@ export function ConflictScreen() {
           <Text style={profileStyles.mutedText}>Pair with your partner first.</Text>
         </View>
       ) : conflictQuery.isLoading ? (
-        <ActivityIndicator size="small" color={knotTheme.plum} />
+        <KnotSkeletonCard lines={4} />
       ) : activeSession ? (
         <View style={profileStyles.card}>
           <Text style={profileStyles.sectionTitle}>
             Active session{activeSession.topic ? `: ${activeSession.topic}` : ''}
           </Text>
           <Text style={profileStyles.mutedText}>
-            Status: {activeSession.status.toUpperCase()} · Mochi is in worried mode until resolved
+            Mode: {activeSession.status} · Pet is waiting calmly until resolved
           </Text>
 
           {activeSession.status === 'cooldown' ? (
@@ -220,6 +236,7 @@ export function ConflictScreen() {
               </Text>
               <View style={profileStyles.inlineActions}>
                 <Pressable
+                  hitSlop={knotHitSlop}
                   style={profileStyles.secondaryButton}
                   onPress={() =>
                     void extendCooldown.mutateAsync({
@@ -230,6 +247,7 @@ export function ConflictScreen() {
                   <Text style={profileStyles.secondaryButtonText}>+10 min pause</Text>
                 </Pressable>
                 <Pressable
+                  hitSlop={knotHitSlop}
                   style={profileStyles.primaryButton}
                   onPress={() => void markReady.mutateAsync(activeSession)}>
                   <Text style={profileStyles.primaryButtonText}>I&apos;m ready</Text>
@@ -247,6 +265,13 @@ export function ConflictScreen() {
                 </View>
               ) : (
                 <View style={{ gap: 10 }}>
+                  <View style={profileStyles.inlineActions}>
+                    {FEEL_STARTERS.map((s) => (
+                      <Pressable key={s} style={profileStyles.chipButton} onPress={() => setFeelText(s + ' ')}>
+                        <Text style={profileStyles.chipButtonText}>{s}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
                   <TextInput
                     style={profileStyles.input}
                     placeholder="1. When that happened, I felt..."
@@ -254,6 +279,13 @@ export function ConflictScreen() {
                     value={feelText}
                     onChangeText={setFeelText}
                   />
+                  <View style={profileStyles.inlineActions}>
+                    {NEED_STARTERS.map((s) => (
+                      <Pressable key={s} style={profileStyles.chipButton} onPress={() => setNeedText(s + ' ')}>
+                        <Text style={profileStyles.chipButtonText}>{s}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
                   <TextInput
                     style={profileStyles.input}
                     placeholder="2. What I need from you right now is..."
@@ -261,6 +293,13 @@ export function ConflictScreen() {
                     value={needText}
                     onChangeText={setNeedText}
                   />
+                  <View style={profileStyles.inlineActions}>
+                    {PART_STARTERS.map((s) => (
+                      <Pressable key={s} style={profileStyles.chipButton} onPress={() => setMyPartText(s + ' ')}>
+                        <Text style={profileStyles.chipButtonText}>{s}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
                   <TextInput
                     style={profileStyles.input}
                     placeholder="3. My part in this was..."
@@ -360,7 +399,8 @@ export function ConflictScreen() {
             <View key={item.id} style={profileStyles.itemCard}>
               <Text style={styles.itemTitle}>{item.topic ?? 'Check-in reset'}</Text>
               <Text style={profileStyles.mutedText}>
-                Resolved {(item.resolved_at ?? item.created_at).slice(0, 10)}
+                {(item.resolved_at ?? item.created_at).slice(0, 10)} ·{' '}
+                {formatDurationMinutes(item.created_at, item.resolved_at)}
                 {item.resolution_notes ? ` · "${item.resolution_notes}"` : ''}
               </Text>
             </View>
@@ -378,9 +418,10 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   timerText: {
+    ...knotTabularNumbers,
     fontSize: 36,
     fontWeight: '800',
-    color: knotTheme.coral,
+    color: knotTheme.coralInk,
   },
   itemTitle: {
     fontSize: 15,

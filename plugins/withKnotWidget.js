@@ -417,7 +417,7 @@ class KnotPetWidgetProvider : AppWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     val prefs = context.getSharedPreferences(KnotWidgetSupport.PREFS_NAME, Context.MODE_PRIVATE)
     val petName = prefs.getString("petName", "Mochi") ?: "Mochi"
-    val bondScore = prefs.getString("bondScore", "72/100") ?: "72/100"
+    val bondScore = prefs.getString("bondScore", "Sprout tree") ?: "Sprout tree"
     val houseLabel = prefs.getString("houseLabel", "Cozy & steady home") ?: "Cozy & steady home"
     val pendingIntent = KnotWidgetSupport.createDeepLinkPendingIntent(context, "knot:///modules/bond", 102)
 

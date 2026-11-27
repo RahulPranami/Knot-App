@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,14 +27,21 @@ import {
 import { PartnerLinkingCard } from '@/features/couple/components/PartnerLinkingCard';
 import { decodeBase64Bytes } from '@/lib/base64';
 import { useSupabaseClient } from '@/lib/supabase';
-import { knotTheme } from '@/lib/theme';
-import { useJournalEntries } from '../api/useJournalEntries';
+import { knotHitSlop, knotTheme } from '@/lib/theme';
+import { type PendingJournalPhoto, useJournalEntries } from '../api/useJournalEntries';
 
 const MOODS = ['Grateful', 'Calm', 'Happy', 'Missed you', 'Stressed', 'Reflective'];
 const MILESTONE_ICONS: KnotIconName[] = ['heart', 'sparkles', 'plane', 'home', 'gift'];
+const MILESTONE_PRESETS: { title: string; icon: KnotIconName }[] = [
+  { title: 'First date', icon: 'heart' },
+  { title: 'First trip', icon: 'plane' },
+  { title: 'Moved in', icon: 'home' },
+  { title: 'Engaged', icon: 'sparkles' },
+  { title: 'Anniversary', icon: 'gift' },
+];
 
 /**
- * Journal screen (KNOT-016..020) with Private/Shared journals, Memory photo scrapbook, and Milestones.
+ * Journal screen (KNOT-016..020) with entry photo attachments, lightbox/caption edit, and milestone presets.
  */
 export function JournalScreen() {
   const { userId } = useAuth();
@@ -46,20 +54,28 @@ export function JournalScreen() {
   const { listQuery, createEntry, publishEntry, deleteEntry } = useJournalEntries(coupleId);
 
   const [mode, setMode] = useState<'private' | 'shared' | 'memories'>('private');
+  const [sortOldest, setSortOldest] = useState(false);
   const [isComposeOpen, setIsComposeOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [selectedMood, setSelectedMood] = useState<string | null>(null);
   const [isPrivate, setIsPrivate] = useState(true);
+  const [entryPhotos, setEntryPhotos] = useState<PendingJournalPhoto[]>([]);
   const [composeError, setComposeError] = useState<string | null>(null);
   const [memoryCaption, setMemoryCaption] = useState('');
   const [milestoneTitle, setMilestoneTitle] = useState('');
   const [milestoneDate, setMilestoneDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [milestoneIcon, setMilestoneIcon] = useState<KnotIconName>('heart');
   const [memoryError, setMemoryError] = useState<string | null>(null);
+  const [viewerPhoto, setViewerPhoto] = useState<{
+    id: string;
+    url: string;
+    caption: string | null;
+  } | null>(null);
+  const [captionEditDraft, setCaptionEditDraft] = useState('');
 
   const memoriesQuery = useQuery({
-    queryKey: ['journal-memories', coupleId],
+    queryKey: ['journal-memories', coupleId, sortOldest],
     enabled: Boolean(coupleId && mode === 'memories'),
     queryFn: async () => {
       if (!coupleId) return { media: [], milestones: [] };
@@ -69,7 +85,7 @@ export function JournalScreen() {
             .from('journal_media')
             .select('*')
             .eq('couple_id', coupleId)
-            .order('created_at', { ascending: false }),
+            .order('created_at', { ascending: sortOldest }),
           supabase
             .from('milestones')
             .select('*')
@@ -99,6 +115,25 @@ export function JournalScreen() {
       };
     },
   });
+
+  const pickEntryPhotos = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: 5,
+      quality: 0.72,
+      base64: true,
+    });
+    if (res.canceled) return;
+    const picked = (res.assets ?? [])
+      .filter((a) => Boolean(a.base64))
+      .slice(0, 5)
+      .map((a) => ({
+        base64: a.base64!,
+        mimeType: a.mimeType ?? 'image/jpeg',
+      }));
+    setEntryPhotos((prev) => [...prev, ...picked].slice(0, 5));
+  };
 
   const uploadMemoryPhoto = useMutation({
     mutationFn: async () => {
@@ -135,6 +170,21 @@ export function JournalScreen() {
       void queryClient.invalidateQueries({ queryKey: ['journal-memories', coupleId] });
     },
     onError: (err) => setMemoryError(formatSupabaseError(err, 'Could not upload photo memory.')),
+  });
+
+  const saveMediaCaption = useMutation({
+    mutationFn: async ({ id, caption }: { id: string; caption: string }) => {
+      const { error } = await supabase
+        .from('journal_media')
+        .update({ caption: caption.trim() || null })
+        .eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setViewerPhoto(null);
+      void queryClient.invalidateQueries({ queryKey: ['journal-memories', coupleId] });
+      void queryClient.invalidateQueries({ queryKey: ['journal-entries', coupleId, userId] });
+    },
   });
 
   const addMilestone = useMutation({
@@ -199,11 +249,13 @@ export function JournalScreen() {
         body,
         mood: selectedMood,
         isPrivate,
+        photos: entryPhotos,
       });
       setTitle('');
       setBody('');
       setSelectedMood(null);
       setIsPrivate(true);
+      setEntryPhotos([]);
       setIsComposeOpen(false);
     } catch (err) {
       setComposeError(formatSupabaseError(err, 'Could not save entry.'));
@@ -279,7 +331,15 @@ export function JournalScreen() {
         {mode === 'memories' ? (
           <>
             <View style={styles.card}>
-              <Text style={styles.entryTitle}>Memory scrapbook photos (KNOT-019)</Text>
+              <View style={styles.cardHeader}>
+                <Text style={styles.entryTitle}>Memory scrapbook</Text>
+                <Pressable
+                  hitSlop={knotHitSlop}
+                  style={styles.chipButton}
+                  onPress={() => setSortOldest((prev) => !prev)}>
+                  <Text style={styles.chipText}>{sortOldest ? 'Oldest first' : 'Newest first'}</Text>
+                </Pressable>
+              </View>
               <TextInput
                 style={styles.input}
                 placeholder="Caption for photo (optional)"
@@ -304,7 +364,18 @@ export function JournalScreen() {
               ) : (
                 <View style={styles.mediaGrid}>
                   {(memoriesQuery.data?.media ?? []).map((item) => (
-                    <View key={item.id} style={styles.mediaCard}>
+                    <Pressable
+                      key={item.id}
+                      style={styles.mediaCard}
+                      onPress={() => {
+                        if (!item.signedUrl) return;
+                        setCaptionEditDraft(item.caption ?? '');
+                        setViewerPhoto({
+                          id: item.id,
+                          url: item.signedUrl,
+                          caption: item.caption,
+                        });
+                      }}>
                       {item.signedUrl ? (
                         <Image
                           source={{ uri: item.signedUrl }}
@@ -312,15 +383,30 @@ export function JournalScreen() {
                           contentFit="cover"
                         />
                       ) : null}
-                      {item.caption ? <Text style={styles.mediaCaption}>{item.caption}</Text> : null}
-                    </View>
+                      <Text style={styles.mediaCaption} numberOfLines={1}>
+                        {item.caption || item.created_at.slice(0, 7)}
+                      </Text>
+                    </Pressable>
                   ))}
                 </View>
               )}
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.entryTitle}>Relationship milestones (KNOT-020)</Text>
+              <Text style={styles.entryTitle}>Relationship milestones</Text>
+              <View style={styles.moodWrap}>
+                {MILESTONE_PRESETS.map((preset) => (
+                  <Pressable
+                    key={preset.title}
+                    style={styles.moodChip}
+                    onPress={() => {
+                      setMilestoneTitle(preset.title);
+                      setMilestoneIcon(preset.icon);
+                    }}>
+                    <Text style={styles.moodChipText}>{preset.title}</Text>
+                  </Pressable>
+                ))}
+              </View>
               <TextInput
                 style={styles.input}
                 placeholder="Milestone (e.g., First trip together)"
@@ -409,6 +495,32 @@ export function JournalScreen() {
                     {entry.title ? <Text style={styles.entryTitle}>{entry.title}</Text> : null}
                     <Text style={styles.entryBody}>{entry.body}</Text>
 
+                    {entry.attachments.length > 0 ? (
+                      <View style={styles.mediaGrid}>
+                        {entry.attachments.map((att) =>
+                          att.signedUrl ? (
+                            <Pressable
+                              key={att.id}
+                              style={styles.entryThumbWrap}
+                              onPress={() => {
+                                setCaptionEditDraft(att.caption ?? '');
+                                setViewerPhoto({
+                                  id: att.id,
+                                  url: att.signedUrl!,
+                                  caption: att.caption,
+                                });
+                              }}>
+                              <Image
+                                source={{ uri: att.signedUrl }}
+                                style={styles.entryThumb}
+                                contentFit="cover"
+                              />
+                            </Pressable>
+                          ) : null,
+                        )}
+                      </View>
+                    ) : null}
+
                     {isMine ? (
                       <View style={styles.entryActions}>
                         {entry.is_private ? (
@@ -473,6 +585,17 @@ export function JournalScreen() {
             onChangeText={setBody}
           />
 
+          <Pressable style={styles.chipButton} onPress={() => void pickEntryPhotos()}>
+            <View style={styles.segmentInner}>
+              <KnotIcon name="camera" size={14} color={knotTheme.plumDeep} />
+              <Text style={styles.chipText}>
+                {entryPhotos.length > 0
+                  ? `${entryPhotos.length}/5 photos attached (tap to add)`
+                  : 'Attach up to 5 photos'}
+              </Text>
+            </View>
+          </Pressable>
+
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>Keep private</Text>
@@ -499,6 +622,33 @@ export function JournalScreen() {
           </Pressable>
         </ScrollView>
       </KnotBottomSheet>
+
+      <Modal visible={Boolean(viewerPhoto)} transparent animationType="fade" onRequestClose={() => setViewerPhoto(null)}>
+        <View style={styles.lightboxBackdrop}>
+          {viewerPhoto ? (
+            <View style={styles.lightboxCard}>
+              <Image source={{ uri: viewerPhoto.url }} style={styles.lightboxImage} contentFit="contain" />
+              <TextInput
+                style={styles.input}
+                placeholder="Photo caption..."
+                placeholderTextColor={knotTheme.textMuted}
+                value={captionEditDraft}
+                onChangeText={setCaptionEditDraft}
+              />
+              <View style={styles.entryActions}>
+                <Pressable
+                  style={[styles.primaryButton, { flex: 1 }]}
+                  onPress={() => void saveMediaCaption.mutateAsync({ id: viewerPhoto.id, caption: captionEditDraft })}>
+                  <Text style={styles.primaryButtonText}>Save caption</Text>
+                </Pressable>
+                <Pressable style={styles.chipButton} onPress={() => setViewerPhoto(null)}>
+                  <Text style={styles.chipText}>Close</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -507,30 +657,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: knotTheme.background,
-  },
-  modalArea: {
-    flex: 1,
-    backgroundColor: knotTheme.background,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: knotTheme.border,
-    backgroundColor: knotTheme.surface,
-  },
-  cancelText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: knotTheme.plum,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: knotTheme.plumDeep,
   },
   scrollContent: {
     padding: 20,
@@ -584,10 +710,39 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 120,
   },
+  entryThumbWrap: {
+    width: '30%',
+    borderRadius: 10,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: knotTheme.border,
+  },
+  entryThumb: {
+    width: '100%',
+    height: 76,
+  },
   mediaCaption: {
     padding: 8,
     fontSize: 12,
     color: knotTheme.textPrimary,
+  },
+  lightboxBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(36, 17, 26, 0.85)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  lightboxCard: {
+    backgroundColor: knotTheme.surface,
+    borderRadius: 18,
+    padding: 16,
+    gap: 12,
+  },
+  lightboxImage: {
+    width: '100%',
+    height: 280,
+    borderRadius: 12,
+    backgroundColor: knotTheme.surfaceMuted,
   },
   milestoneRow: {
     flexDirection: 'row',
@@ -614,7 +769,7 @@ const styles = StyleSheet.create({
     color: knotTheme.surface,
   },
   newButton: {
-    backgroundColor: knotTheme.coral,
+    backgroundColor: knotTheme.coralButton,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 11,
@@ -721,7 +876,7 @@ const styles = StyleSheet.create({
     backgroundColor: knotTheme.surface,
   },
   textarea: {
-    minHeight: 140,
+    minHeight: 120,
     textAlignVertical: 'top',
     borderWidth: 1,
     borderColor: knotTheme.borderStrong,

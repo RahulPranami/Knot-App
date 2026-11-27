@@ -14,9 +14,10 @@ import { useSupabaseClient } from '@/lib/supabase';
 import { knotTheme } from '@/lib/theme';
 
 const FLOWS = ['none', 'spotting', 'light', 'medium', 'heavy'] as const;
+const SYMPTOMS = ['Cramps', 'Fatigue', 'Headache', 'Bloating', 'Tender', 'Calm'] as const;
 
 /**
- * Cycle Tracker with deterministic phase predictions, symptom logging, and opt-in partner sharing (KNOT-052..056).
+ * Cycle Tracker with deterministic predictions, symptom chips, configurable lengths, and opt-in partner sharing (KNOT-052..056).
  */
 export function CycleScreen() {
   const { userId } = useAuth();
@@ -30,8 +31,12 @@ export function CycleScreen() {
   const [isPeriodToday, setIsPeriodToday] = useState(true);
   const [flow, setFlow] = useState<(typeof FLOWS)[number]>('medium');
   const [energy, setEnergy] = useState(3);
+  const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
   const [mood, setMood] = useState('');
+  const [cycleLenText, setCycleLenText] = useState<string | null>(null);
+  const [periodLenText, setPeriodLenText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   const cycleQuery = useQuery({
     queryKey: ['cycle', userId, partnerId],
@@ -76,6 +81,15 @@ export function CycleScreen() {
     },
   });
 
+  const activeCycleLenValue = cycleLenText ?? String(cycleQuery.data?.ownSettings?.avg_cycle_length ?? 28);
+  const activePeriodLenValue = periodLenText ?? String(cycleQuery.data?.ownSettings?.avg_period_length ?? 5);
+
+  const toggleSymptom = (symptom: string) => {
+    setSelectedSymptoms((prev) =>
+      prev.includes(symptom) ? prev.filter((item) => item !== symptom) : [...prev, symptom],
+    );
+  };
+
   const saveLog = useMutation({
     mutationFn: async () => {
       if (!userId) throw new Error('Not signed in');
@@ -95,6 +109,7 @@ export function CycleScreen() {
           is_period: isPeriodToday,
           flow: isPeriodToday ? flow : 'none',
           energy,
+          symptoms: selectedSymptoms,
           mood: mood.trim() || null,
         },
         { onConflict: 'user_id,log_date' },
@@ -103,6 +118,30 @@ export function CycleScreen() {
     },
     onSuccess: () => {
       setMood('');
+      setError(null);
+      setFeedback('Today’s check-in saved.');
+      void queryClient.invalidateQueries({ queryKey: ['cycle', userId, partnerId] });
+      void queryClient.invalidateQueries({ queryKey: ['home-partner-cycle'] });
+    },
+  });
+
+  const saveCycleLengths = useMutation({
+    mutationFn: async () => {
+      if (!userId) throw new Error('Not signed in');
+      const avgCycle = Math.min(45, Math.max(20, Number(activeCycleLenValue) || 28));
+      const avgPeriod = Math.min(10, Math.max(2, Number(activePeriodLenValue) || 5));
+      const { error: upErr } = await supabase.from('cycle_settings').upsert({
+        user_id: userId,
+        couple_id: coupleId,
+        avg_cycle_length: avgCycle,
+        avg_period_length: avgPeriod,
+        updated_at: new Date().toISOString(),
+      });
+      if (upErr) throw upErr;
+    },
+    onSuccess: () => {
+      setError(null);
+      setFeedback('Cycle baseline lengths saved.');
       void queryClient.invalidateQueries({ queryKey: ['cycle', userId, partnerId] });
     },
   });
@@ -122,7 +161,10 @@ export function CycleScreen() {
       });
       if (upErr) throw upErr;
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['cycle', userId, partnerId] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['cycle', userId, partnerId] });
+      void queryClient.invalidateQueries({ queryKey: ['home-partner-cycle'] });
+    },
   });
 
   const ownLogs = cycleQuery.data?.ownLogs ?? [];
@@ -187,6 +229,23 @@ export function CycleScreen() {
           </View>
         ) : null}
 
+        <Text style={styles.label}>Symptoms</Text>
+        <View style={profileStyles.inlineActions}>
+          {SYMPTOMS.map((symptom) => {
+            const active = selectedSymptoms.includes(symptom);
+            return (
+              <Pressable
+                key={symptom}
+                style={[profileStyles.chipButton, active && styles.activeChip]}
+                onPress={() => toggleSymptom(symptom)}>
+                <Text style={[profileStyles.chipButtonText, active && styles.activeChipText]}>
+                  {symptom}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
         <Text style={styles.label}>Energy ({energy}/5)</Text>
         <View style={profileStyles.inlineActions}>
           {[1, 2, 3, 4, 5].map((level) => (
@@ -203,13 +262,14 @@ export function CycleScreen() {
 
         <TextInput
           style={profileStyles.input}
-          placeholder="Mood or symptoms (optional)"
+          placeholder="Mood or notes (optional)"
           placeholderTextColor={knotTheme.textMuted}
           value={mood}
           onChangeText={setMood}
         />
 
         {error ? <Text style={profileStyles.errorText}>{error}</Text> : null}
+        {feedback ? <Text style={profileStyles.statusText}>{feedback}</Text> : null}
 
         <Pressable
           style={profileStyles.primaryButton}
@@ -225,7 +285,37 @@ export function CycleScreen() {
       </View>
 
       <View style={profileStyles.card}>
-        <Text style={profileStyles.sectionTitle}>Partner sharing consent (default OFF)</Text>
+        <Text style={profileStyles.sectionTitle}>Cycle averages &amp; partner consent</Text>
+        <View style={styles.lengthRow}>
+          <View style={styles.lengthCol}>
+            <Text style={profileStyles.mutedText}>Avg cycle (days)</Text>
+            <TextInput
+              style={profileStyles.input}
+              keyboardType="numeric"
+              value={activeCycleLenValue}
+              onChangeText={setCycleLenText}
+            />
+          </View>
+          <View style={styles.lengthCol}>
+            <Text style={profileStyles.mutedText}>Period (days)</Text>
+            <TextInput
+              style={profileStyles.input}
+              keyboardType="numeric"
+              value={activePeriodLenValue}
+              onChangeText={setPeriodLenText}
+            />
+          </View>
+        </View>
+        <Pressable
+          style={profileStyles.secondaryButton}
+          onPress={() =>
+            void saveCycleLengths
+              .mutateAsync()
+              .catch((err) => setError(formatSupabaseError(err, 'Failed to save lengths')))
+          }>
+          <Text style={profileStyles.secondaryButtonText}>Update averages</Text>
+        </Pressable>
+
         <View style={styles.switchRow}>
           <Text style={styles.label}>Share current phase &amp; tips</Text>
           <Switch
@@ -261,6 +351,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  lengthRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  lengthCol: {
+    flex: 1,
+    gap: 4,
   },
   label: {
     fontSize: 14,

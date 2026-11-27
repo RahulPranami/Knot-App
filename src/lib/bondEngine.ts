@@ -1,6 +1,15 @@
 export type HouseState = 'high' | 'medium' | 'low' | 'crisis' | 'stormy';
 export type TreeStage = 'seed' | 'sprout' | 'sapling' | 'young' | 'flowering' | 'full' | 'ancient';
 export type PetMood = 'happy' | 'content' | 'sleepy' | 'sad' | 'worried' | 'unwell' | 'excited';
+export type BondSeason = 'spring' | 'summer' | 'autumn' | 'winter';
+
+export function getBondSeason(date = new Date()): BondSeason {
+  const m = date.getMonth();
+  if (m >= 2 && m <= 4) return 'spring';
+  if (m >= 5 && m <= 7) return 'summer';
+  if (m >= 8 && m <= 10) return 'autumn';
+  return 'winter';
+}
 
 export interface BondGuidance {
   houseState: HouseState;
@@ -64,9 +73,9 @@ export function evaluateBondGuidance(params: {
   } else if (!answeredToday) {
     suggestion = 'Answer today’s question to keep your streak alive and brighten home.';
   } else if (!partnerAnsweredToday) {
-    suggestion = 'You answered! Wait for your partner’s reveal or send them a quick check-in.';
+    suggestion = 'You answered. Wait for your partner’s reveal or send a quick check-in.';
   } else if (streak >= 7) {
-    suggestion = `${streak}-day streak! Leave a short shared journal memory tonight.`;
+    suggestion = `${streak}-day streak. Leave a short shared journal memory tonight.`;
   } else {
     suggestion = 'Give your pet a quick feed or cuddle on Connect to lift the home warmth.';
   }

@@ -1,8 +1,15 @@
 import { useAuth, useClerk, useUser } from '@clerk/expo';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type Href, useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import {
+  formatSupabaseError,
+  useCoupleConnection,
+} from '@/features/couple/api/useCoupleConnection';
+import { scheduleDailyEveningReminder } from '@/lib/notifications';
+import { useSupabaseClient } from '@/lib/supabase';
 import { knotTheme } from '@/lib/theme';
 import { UserAvatar } from '../UserAvatar';
 import { extractThrownClerkError } from '../authShared';
@@ -16,16 +23,30 @@ interface ProfileMenuItem {
   href: Href;
 }
 
+const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP'] as const;
+
 /**
- * Modular Profile & Security hub with grouped navigation rows ready for future Knot settings.
+ * Modular Profile & Security hub with live Supabase couple currency, LDR mode, timezone override, and notification setup.
  */
 export function ProfileHubScreen() {
   const { userId } = useAuth();
   const { user } = useUser();
   const { signOut } = useClerk();
   const router = useRouter();
+  const supabase = useSupabaseClient();
+  const queryClient = useQueryClient();
+  const { data: coupleState } = useCoupleConnection();
 
   const [isDeleting, setIsDeleting] = useState(false);
+  const [timezoneDraft, setTimezoneDraft] = useState(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    } catch {
+      return 'UTC';
+    }
+  });
+  const [prefMessage, setPrefMessage] = useState<string | null>(null);
+  const [prefError, setPrefError] = useState<string | null>(null);
 
   const primaryEmail = user?.primaryEmailAddress?.emailAddress ?? 'No email set';
   const displayName =
@@ -68,6 +89,40 @@ export function ProfileHubScreen() {
       href: '/profile/devices',
     },
   ];
+
+  const saveTimezone = useMutation({
+    mutationFn: async () => {
+      if (!userId || !timezoneDraft.trim()) throw new Error('Enter a valid IANA timezone.');
+      const { error } = await supabase
+        .from('profiles')
+        .update({ timezone: timezoneDraft.trim(), updated_at: new Date().toISOString() })
+        .eq('id', userId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setPrefError(null);
+      setPrefMessage(`Timezone saved (${timezoneDraft.trim()}).`);
+      void queryClient.invalidateQueries({ queryKey: ['couple-connection', userId] });
+    },
+    onError: (err) => setPrefError(formatSupabaseError(err, 'Could not update timezone.')),
+  });
+
+  const updateCouplePrefs = useMutation({
+    mutationFn: async (patch: { currency_code?: string; is_long_distance?: boolean }) => {
+      if (!coupleState?.couple?.id) throw new Error('Pair account first');
+      const { error } = await supabase
+        .from('couples')
+        .update(patch)
+        .eq('id', coupleState.couple.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setPrefError(null);
+      setPrefMessage('Shared couple preferences updated.');
+      void queryClient.invalidateQueries({ queryKey: ['couple-connection', userId] });
+    },
+    onError: (err) => setPrefError(formatSupabaseError(err, 'Could not update couple settings.')),
+  });
 
   const handleSignOut = async () => {
     await signOut();
@@ -120,6 +175,9 @@ export function ProfileHubScreen() {
     </>
   );
 
+  const activeCurrency = coupleState?.couple?.currency_code ?? 'INR';
+  const isLdr = Boolean(coupleState?.couple?.is_long_distance);
+
   return (
     <ProfileShell title="Profile & account">
       <View style={profileStyles.card}>
@@ -147,11 +205,70 @@ export function ProfileHubScreen() {
 
       <Text style={profileStyles.sectionLabel}>Knot preferences</Text>
       <View style={profileStyles.card}>
-        <Text style={profileStyles.sectionTitle}>Coming with Supabase</Text>
-        <Text style={profileStyles.mutedText}>
-          Timezone, partner connection, notification settings, and privacy preferences will plug in
-          here next.
-        </Text>
+        <Text style={profileStyles.sectionTitle}>Timezone override</Text>
+        <TextInput
+          style={profileStyles.input}
+          placeholder="IANA timezone (e.g., Asia/Kolkata)"
+          placeholderTextColor={knotTheme.textMuted}
+          value={timezoneDraft}
+          onChangeText={setTimezoneDraft}
+        />
+        <Pressable
+          style={profileStyles.secondaryButton}
+          disabled={saveTimezone.isPending}
+          onPress={() => void saveTimezone.mutate()}>
+          <Text style={profileStyles.secondaryButtonText}>
+            {saveTimezone.isPending ? 'Saving...' : 'Save timezone'}
+          </Text>
+        </Pressable>
+
+        {coupleState?.couple ? (
+          <>
+            <Text style={profileStyles.sectionTitle}>Finance currency ({activeCurrency})</Text>
+            <View style={profileStyles.inlineActions}>
+              {CURRENCIES.map((code) => {
+                const active = activeCurrency === code;
+                return (
+                  <Pressable
+                    key={code}
+                    style={[profileStyles.chipButton, active && styles.activeChip]}
+                    onPress={() => void updateCouplePrefs.mutate({ currency_code: code })}>
+                    <Text style={[profileStyles.chipButtonText, active && styles.activeChipText]}>
+                      {code}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.menuTitle}>Long-distance mode</Text>
+                <Text style={profileStyles.mutedText}>
+                  Shows twin windows and bridge in Bond World
+                </Text>
+              </View>
+              <Switch
+                value={isLdr}
+                onValueChange={(value) => void updateCouplePrefs.mutate({ is_long_distance: value })}
+                trackColor={{ true: knotTheme.plum, false: knotTheme.borderStrong }}
+              />
+            </View>
+          </>
+        ) : null}
+
+        <Pressable
+          style={profileStyles.secondaryButton}
+          onPress={() =>
+            void scheduleDailyEveningReminder().then(() =>
+              setPrefMessage('21:00 daily streak check-in notification scheduled.'),
+            )
+          }>
+          <Text style={profileStyles.secondaryButtonText}>Schedule 21:00 check-in nudge</Text>
+        </Pressable>
+
+        {prefMessage ? <Text style={profileStyles.statusText}>{prefMessage}</Text> : null}
+        {prefError ? <Text style={profileStyles.errorText}>{prefError}</Text> : null}
       </View>
 
       <View style={profileStyles.card}>
@@ -231,5 +348,18 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: knotTheme.border,
     marginLeft: 18,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  activeChip: {
+    backgroundColor: knotTheme.plum,
+    borderColor: knotTheme.plum,
+  },
+  activeChipText: {
+    color: knotTheme.surface,
   },
 });

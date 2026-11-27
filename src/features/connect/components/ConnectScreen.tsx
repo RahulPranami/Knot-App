@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -45,6 +46,8 @@ export function ConnectScreen() {
 
   const { todayQuery, historyQuery, interactPet } = useDailyConnection(coupleId);
   const [selectedCategory, setSelectedCategory] = useState<(typeof CATEGORIES)[number]>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [expandedDqId, setExpandedDqId] = useState<string | null>(null);
   const [petFeedback, setPetFeedback] = useState<string | null>(null);
 
   if (!coupleId) {
@@ -69,8 +72,13 @@ export function ConnectScreen() {
     (row) => row.user_id !== userId,
   ).length;
 
+  const trimmedSearch = searchQuery.trim().toLowerCase();
   const historyItems = (historyQuery.data ?? []).filter(
-    (item) => selectedCategory === 'all' || item.question.category === selectedCategory,
+    (item) =>
+      (selectedCategory === 'all' || item.question.category === selectedCategory) &&
+      (!trimmedSearch ||
+        item.question.text.toLowerCase().includes(trimmedSearch) ||
+        item.answers.some((a) => a.answer.toLowerCase().includes(trimmedSearch))),
   );
 
   const handlePetAction = async (action: 'feed' | 'cuddle' | 'play' | 'sleep' | 'bathe') => {
@@ -132,6 +140,14 @@ export function ConnectScreen() {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Question history</Text>
 
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search past questions or answers..."
+            placeholderTextColor={knotTheme.textMuted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
             {CATEGORIES.map((category) => {
               const active = selectedCategory === category;
@@ -153,24 +169,37 @@ export function ConnectScreen() {
           ) : historyItems.length === 0 ? (
             <Text style={styles.mutedText}>No questions in this category yet.</Text>
           ) : (
-            historyItems.map((entry) => (
-              <View key={entry.dailyQuestion.id} style={styles.historyCard}>
-                <Text style={styles.historyMeta}>
-                  {entry.dailyQuestion.question_date} · {entry.question.category}
-                </Text>
-                <Text style={styles.historyPrompt}>{entry.question.text}</Text>
-                {entry.answers.length === 0 ? (
-                  <Text style={styles.mutedText}>Unanswered</Text>
-                ) : (
-                  entry.answers.map((ans) => (
-                    <Text key={ans.id} style={styles.historyAnswer}>
-                      {ans.user_id === userId ? 'You' : partnerName}: {ans.answer}
-                      {ans.reaction ? ` ${ans.reaction}` : ''}
-                    </Text>
-                  ))
-                )}
-              </View>
-            ))
+            historyItems.map((entry) => {
+              const isExpanded = expandedDqId === entry.dailyQuestion.id || Boolean(trimmedSearch);
+              return (
+                <Pressable
+                  key={entry.dailyQuestion.id}
+                  accessibilityRole="button"
+                  style={styles.historyCard}
+                  onPress={() =>
+                    setExpandedDqId((prev) =>
+                      prev === entry.dailyQuestion.id ? null : entry.dailyQuestion.id,
+                    )
+                  }>
+                  <Text style={styles.historyMeta}>
+                    {entry.dailyQuestion.question_date} · {entry.question.category} ·{' '}
+                    {entry.answers.length}/2 answered
+                  </Text>
+                  <Text style={styles.historyPrompt}>{entry.question.text}</Text>
+                  {isExpanded ? (
+                    entry.answers.length === 0 ? (
+                      <Text style={styles.mutedText}>Unanswered</Text>
+                    ) : (
+                      entry.answers.map((ans) => (
+                        <Text key={ans.id} style={styles.historyAnswer}>
+                          {ans.user_id === userId ? 'You' : partnerName}: {ans.answer}
+                        </Text>
+                      ))
+                    )
+                  ) : null}
+                </Pressable>
+              );
+            })
           )}
         </View>
       </ScrollView>
@@ -240,6 +269,16 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     gap: 8,
+  },
+  searchInput: {
+    borderWidth: 1,
+    borderColor: knotTheme.borderStrong,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: knotTheme.textPrimary,
+    backgroundColor: knotTheme.surfaceMuted,
   },
   filterChip: {
     paddingHorizontal: 12,
