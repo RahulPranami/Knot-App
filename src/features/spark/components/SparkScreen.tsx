@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { KnotIcon } from '@/components/KnotIcon';
+import { KnotButton, KnotEmptyState, KnotFeedbackBanner } from '@/components/KnotPrimitives';
 import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import { ProfileShell } from '@/features/auth/components/profile/ProfileShell';
 import { profileStyles } from '@/features/auth/components/profile/profileStyles';
@@ -186,53 +187,65 @@ export function SparkScreen() {
         <KnotSkeletonCard lines={4} />
       ) : (
         <>
-          {sparkFeedback ? <Text style={profileStyles.statusText}>{sparkFeedback}</Text> : null}
+          {sparkFeedback ? <KnotFeedbackBanner tone="success" message={sparkFeedback} /> : null}
 
           <View style={profileStyles.card}>
             <Text style={profileStyles.sectionTitle}>Send a Love Note</Text>
             <TextInput
               style={profileStyles.input}
+              accessibilityLabel={`Love note for ${partnerName}`}
               placeholder={`Write something sweet for ${partnerName}...`}
               placeholderTextColor={knotTheme.textMuted}
               value={noteMessage}
               onChangeText={setNoteMessage}
             />
-            <Pressable
-              style={[profileStyles.primaryButton, { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }]}
+            <KnotButton
+              label="Send Love Note"
+              icon="heart"
+              iconPosition="right"
+              variant="accent"
+              loading={sendLoveNote.isPending}
               onPress={() =>
                 void sendLoveNote
                   .mutateAsync()
                   .catch((err) => setError(formatSupabaseError(err, 'Failed')))
-              }>
-              <Text style={profileStyles.primaryButtonText}>Send Love Note</Text>
-              <KnotIcon name="heart" size={16} color={knotTheme.surface} filled />
-            </Pressable>
+              }
+            />
 
-            {(sparkQuery.data?.notes ?? []).slice(0, 5).map((note) => {
-              const incoming = note.to_user === userId;
-              return (
-                <View key={note.id} style={profileStyles.itemCard}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Text style={profileStyles.mutedText}>
-                      {incoming ? `From ${partnerName}` : `To ${partnerName}`} ·{' '}
-                      {note.is_read ? 'Opened' : 'Unread'}
-                    </Text>
-                    {note.is_read ? (
-                      <KnotIcon name="check" size={13} color={knotTheme.success} />
+            {(sparkQuery.data?.notes ?? []).length === 0 ? (
+              <KnotEmptyState
+                icon="heart"
+                title="No love notes yet"
+                description={`Brighten ${partnerName}'s day with a short note — it also updates the Android home widget.`}
+              />
+            ) : (
+              (sparkQuery.data?.notes ?? []).slice(0, 5).map((note) => {
+                const incoming = note.to_user === userId;
+                return (
+                  <View key={note.id} style={profileStyles.itemCard}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <Text style={profileStyles.mutedText}>
+                        {incoming ? `From ${partnerName}` : `To ${partnerName}`} ·{' '}
+                        {note.is_read ? 'Opened' : 'Unread'}
+                      </Text>
+                      {note.is_read ? (
+                        <KnotIcon name="check" size={13} color={knotTheme.success} />
+                      ) : null}
+                    </View>
+                    <Text style={{ color: knotTheme.textPrimary, fontSize: 14 }}>{note.message}</Text>
+                    {incoming && !note.is_read ? (
+                      <Pressable
+                        hitSlop={knotHitSlop}
+                        accessibilityRole="button"
+                        style={({ pressed }) => [profileStyles.chipButton, pressed && { opacity: 0.8 }]}
+                        onPress={() => void markNoteRead.mutateAsync(note.id)}>
+                        <Text style={profileStyles.chipButtonText}>Open &amp; keep note</Text>
+                      </Pressable>
                     ) : null}
                   </View>
-                  <Text style={{ color: knotTheme.textPrimary, fontSize: 14 }}>{note.message}</Text>
-                  {incoming && !note.is_read ? (
-                    <Pressable
-                      hitSlop={knotHitSlop}
-                      style={profileStyles.chipButton}
-                      onPress={() => void markNoteRead.mutateAsync(note.id)}>
-                      <Text style={profileStyles.chipButtonText}>Open &amp; keep note</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              );
-            })}
+                );
+              })
+            )}
           </View>
 
           <View style={profileStyles.card}>
@@ -340,7 +353,7 @@ export function SparkScreen() {
         </>
       )}
 
-      {error ? <Text style={profileStyles.errorText}>{error}</Text> : null}
+      {error ? <KnotFeedbackBanner tone="error" message={error} /> : null}
     </ProfileShell>
   );
 }

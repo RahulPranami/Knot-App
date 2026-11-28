@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { KnotIcon } from '@/components/KnotIcon';
+import { KnotButton, KnotFeedbackBanner } from '@/components/KnotPrimitives';
 import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import { ProfileShell } from '@/features/auth/components/profile/ProfileShell';
 import { profileStyles } from '@/features/auth/components/profile/profileStyles';
@@ -10,8 +12,9 @@ import {
   formatSupabaseError,
   useCoupleConnection,
 } from '@/features/couple/api/useCoupleConnection';
+import { subscribeSharedPostgresChannel } from '@/lib/realtime';
 import { useSupabaseClient } from '@/lib/supabase';
-import { knotHitSlop, knotTabularNumbers, knotTheme } from '@/lib/theme';
+import { knotTabularNumbers, knotTheme } from '@/lib/theme';
 
 const FEEL_STARTERS = ['I felt hurt when...', 'I felt overwhelmed by...', 'I felt unheard when...'];
 const NEED_STARTERS = ['What I need right now is...', 'It would help me if we...', 'I need reassurance that...'];
@@ -54,19 +57,15 @@ export function ConflictScreen() {
 
   useEffect(() => {
     if (!coupleId) return;
-    const channel = supabase
-      .channel(`knot-conflict-${coupleId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conflict_sessions' }, () => {
-        void queryClient.invalidateQueries({ queryKey: ['conflict', coupleId] });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conflict_responses' }, () => {
-        void queryClient.invalidateQueries({ queryKey: ['conflict', coupleId] });
-      })
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    return subscribeSharedPostgresChannel(supabase, `knot-conflict-${coupleId}`, (channel) =>
+      channel
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'conflict_sessions' }, () => {
+          void queryClient.invalidateQueries({ queryKey: ['conflict', coupleId] });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'conflict_responses' }, () => {
+          void queryClient.invalidateQueries({ queryKey: ['conflict', coupleId] });
+        }),
+    );
   }, [coupleId, queryClient, supabase]);
 
   const conflictQuery = useQuery({
@@ -228,30 +227,34 @@ export function ConflictScreen() {
 
           {activeSession.status === 'cooldown' ? (
             <View style={styles.cooldownBox}>
-              <Text style={styles.timerText}>
-                {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
-              </Text>
+              <View style={styles.timerBadge}>
+                <KnotIcon name="clock" size={18} color={knotTheme.coralInk} />
+                <Text style={styles.timerText}>
+                  {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+                </Text>
+              </View>
               <Text style={profileStyles.mutedText}>
-                Both tap Ready when calm to unlock the 3-step repair prompts.
+                Take a breath. Both tap Ready when calm to unlock the 3-step repair prompts.
               </Text>
               <View style={profileStyles.inlineActions}>
-                <Pressable
-                  hitSlop={knotHitSlop}
-                  style={profileStyles.secondaryButton}
+                <KnotButton
+                  label="+10 min pause"
+                  variant="secondary"
+                  style={{ flex: 1 }}
                   onPress={() =>
                     void extendCooldown.mutateAsync({
                       sessionId: activeSession.id,
                       currentEnd: activeSession.cooldown_ends_at,
                     })
-                  }>
-                  <Text style={profileStyles.secondaryButtonText}>+10 min pause</Text>
-                </Pressable>
-                <Pressable
-                  hitSlop={knotHitSlop}
-                  style={profileStyles.primaryButton}
-                  onPress={() => void markReady.mutateAsync(activeSession)}>
-                  <Text style={profileStyles.primaryButtonText}>I&apos;m ready</Text>
-                </Pressable>
+                  }
+                />
+                <KnotButton
+                  label="I'm ready"
+                  icon="check"
+                  variant="primary"
+                  style={{ flex: 1 }}
+                  onPress={() => void markReady.mutateAsync(activeSession)}
+                />
               </View>
             </View>
           ) : (
@@ -350,32 +353,41 @@ export function ConflictScreen() {
       ) : (
         <View style={profileStyles.card}>
           <Text style={profileStyles.sectionTitle}>Need a calm reset?</Text>
+          <Text style={profileStyles.mutedText}>
+            Pause for 20 minutes to cool down or start your 3-step repair prompts right away.
+          </Text>
           <TextInput
             style={profileStyles.input}
+            accessibilityLabel="Conflict topic"
             placeholder="Topic (optional, e.g., chores or plans)"
             placeholderTextColor={knotTheme.textMuted}
             value={topic}
             onChangeText={setTopic}
           />
           <View style={profileStyles.inlineActions}>
-            <Pressable
-              style={profileStyles.primaryButton}
+            <KnotButton
+              label="Start 20m Cooldown"
+              icon="clock"
+              variant="primary"
+              style={{ flex: 1 }}
+              loading={initiateSession.isPending}
               onPress={() =>
                 void initiateSession
                   .mutateAsync('cooldown')
                   .catch((err) => setError(formatSupabaseError(err, 'Failed')))
-              }>
-              <Text style={profileStyles.primaryButtonText}>Start 20m Cooldown</Text>
-            </Pressable>
-            <Pressable
-              style={profileStyles.secondaryButton}
+              }
+            />
+            <KnotButton
+              label="Talk Now"
+              variant="secondary"
+              style={{ flex: 1 }}
+              loading={initiateSession.isPending}
               onPress={() =>
                 void initiateSession
                   .mutateAsync('talk_now')
                   .catch((err) => setError(formatSupabaseError(err, 'Failed')))
-              }>
-              <Text style={profileStyles.secondaryButtonText}>Talk Now</Text>
-            </Pressable>
+              }
+            />
           </View>
         </View>
       )}
@@ -390,7 +402,7 @@ export function ConflictScreen() {
         </View>
       ) : null}
 
-      {error ? <Text style={profileStyles.errorText}>{error}</Text> : null}
+      {error ? <KnotFeedbackBanner tone="error" message={error} /> : null}
 
       {resolvedSessions.length > 0 ? (
         <View style={profileStyles.card}>
@@ -414,12 +426,28 @@ export function ConflictScreen() {
 const styles = StyleSheet.create({
   cooldownBox: {
     alignItems: 'center',
+    gap: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    backgroundColor: knotTheme.surfaceMuted,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: knotTheme.border,
+  },
+  timerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
-    paddingVertical: 12,
+    backgroundColor: knotTheme.coralTint,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: knotTheme.coralSoftBorder,
   },
   timerText: {
     ...knotTabularNumbers,
-    fontSize: 36,
+    fontSize: 34,
     fontWeight: '800',
     color: knotTheme.coralInk,
   },

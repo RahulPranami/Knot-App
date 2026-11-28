@@ -12,13 +12,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppTabHeader } from '@/components/AppTabHeader';
 import { KnotIcon, type KnotIconName } from '@/components/KnotIcon';
+import { KnotEmptyState, KnotFeedbackBanner } from '@/components/KnotPrimitives';
 import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import {
   formatSupabaseError,
   useCoupleConnection,
 } from '@/features/couple/api/useCoupleConnection';
 import { PartnerLinkingCard } from '@/features/couple/components/PartnerLinkingCard';
-import { knotHitSlop, knotTheme } from '@/lib/theme';
+import { knotHitSlop, knotRadius, knotShadow, knotTheme } from '@/lib/theme';
 import { useDailyConnection } from '../api/useDailyConnection';
 
 const PET_ACTIONS: {
@@ -134,19 +135,32 @@ export function ConnectScreen() {
             })}
           </View>
 
-          {petFeedback ? <Text style={styles.feedbackText}>{petFeedback}</Text> : null}
+          {petFeedback ? <KnotFeedbackBanner tone="success" message={petFeedback} /> : null}
         </View>
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Question history</Text>
 
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search past questions or answers..."
-            placeholderTextColor={knotTheme.textMuted}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
+          <View style={styles.searchWrap}>
+            <KnotIcon name="search" size={16} color={knotTheme.textMuted} />
+            <TextInput
+              style={styles.searchInput}
+              accessibilityLabel="Search past questions or answers"
+              placeholder="Search past questions or answers..."
+              placeholderTextColor={knotTheme.textMuted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+            {searchQuery.length > 0 ? (
+              <Pressable
+                hitSlop={knotHitSlop}
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                onPress={() => setSearchQuery('')}>
+                <Text style={styles.clearSearchText}>Clear</Text>
+              </Pressable>
+            ) : null}
+          </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
             {CATEGORIES.map((category) => {
@@ -154,7 +168,14 @@ export function ConnectScreen() {
               return (
                 <Pressable
                   key={category}
-                  style={[styles.filterChip, active && styles.filterChipActive]}
+                  hitSlop={knotHitSlop}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={({ pressed }) => [
+                    styles.filterChip,
+                    active && styles.filterChipActive,
+                    pressed && { opacity: 0.85 },
+                  ]}
                   onPress={() => setSelectedCategory(category)}>
                   <Text style={[styles.filterText, active && styles.filterTextActive]}>
                     {category}
@@ -167,7 +188,20 @@ export function ConnectScreen() {
           {historyQuery.isLoading ? (
             <KnotSkeletonCard lines={3} />
           ) : historyItems.length === 0 ? (
-            <Text style={styles.mutedText}>No questions in this category yet.</Text>
+            <KnotEmptyState
+              icon="message"
+              title="No matching questions yet"
+              description={
+                trimmedSearch || selectedCategory !== 'all'
+                  ? 'Try clearing your search or choosing another category.'
+                  : 'Answered daily questions will build your shared archive here.'
+              }
+              actionLabel={trimmedSearch || selectedCategory !== 'all' ? 'Reset filters' : undefined}
+              onAction={() => {
+                setSearchQuery('');
+                setSelectedCategory('all');
+              }}
+            />
           ) : (
             historyItems.map((entry) => {
               const isExpanded = expandedDqId === entry.dailyQuestion.id || Boolean(trimmedSearch);
@@ -175,26 +209,35 @@ export function ConnectScreen() {
                 <Pressable
                   key={entry.dailyQuestion.id}
                   accessibilityRole="button"
-                  style={styles.historyCard}
+                  accessibilityState={{ expanded: isExpanded }}
+                  style={({ pressed }) => [styles.historyCard, pressed && { opacity: 0.88 }]}
                   onPress={() =>
                     setExpandedDqId((prev) =>
                       prev === entry.dailyQuestion.id ? null : entry.dailyQuestion.id,
                     )
                   }>
-                  <Text style={styles.historyMeta}>
-                    {entry.dailyQuestion.question_date} · {entry.question.category} ·{' '}
-                    {entry.answers.length}/2 answered
-                  </Text>
+                  <View style={styles.historyHeaderRow}>
+                    <Text style={styles.historyMeta}>
+                      {entry.dailyQuestion.question_date} · {entry.question.category} ·{' '}
+                      {entry.answers.length}/2 answered
+                    </Text>
+                    <KnotIcon name="chevron-right" size={14} color={knotTheme.textMuted} />
+                  </View>
                   <Text style={styles.historyPrompt}>{entry.question.text}</Text>
                   {isExpanded ? (
                     entry.answers.length === 0 ? (
                       <Text style={styles.mutedText}>Unanswered</Text>
                     ) : (
-                      entry.answers.map((ans) => (
-                        <Text key={ans.id} style={styles.historyAnswer}>
-                          {ans.user_id === userId ? 'You' : partnerName}: {ans.answer}
-                        </Text>
-                      ))
+                      <View style={styles.historyAnswersList}>
+                        {entry.answers.map((ans) => (
+                          <View key={ans.id} style={styles.historyAnswerBubble}>
+                            <Text style={styles.historyAnswerAuthor}>
+                              {ans.user_id === userId ? 'You' : partnerName}
+                            </Text>
+                            <Text style={styles.historyAnswer}>{ans.answer}</Text>
+                          </View>
+                        ))}
+                      </View>
                     )
                   ) : null}
                 </Pressable>
@@ -214,19 +257,21 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 20,
+    paddingBottom: 28,
     gap: 16,
   },
   card: {
     backgroundColor: knotTheme.surface,
-    borderRadius: 18,
+    borderRadius: knotRadius.xl,
     padding: 18,
     borderWidth: 1,
     borderColor: knotTheme.border,
     gap: 12,
+    ...knotShadow.card,
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     color: knotTheme.plumDeep,
   },
   mutedText: {
@@ -243,9 +288,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    minHeight: 40,
+    paddingHorizontal: 13,
     paddingVertical: 9,
-    borderRadius: 999,
+    borderRadius: knotRadius.pill,
     borderWidth: 1,
     borderColor: knotTheme.borderStrong,
     backgroundColor: knotTheme.surfaceMuted,
@@ -256,34 +302,43 @@ const styles = StyleSheet.create({
   },
   petChipText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     color: knotTheme.plumDeep,
   },
   petChipDoneText: {
     color: knotTheme.coralInk,
   },
-  feedbackText: {
-    fontSize: 13,
-    color: knotTheme.plum,
-    fontWeight: '600',
-  },
   filterRow: {
     gap: 8,
   },
-  searchInput: {
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 46,
     borderWidth: 1,
     borderColor: knotTheme.borderStrong,
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: knotTheme.textPrimary,
     backgroundColor: knotTheme.surfaceMuted,
   },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: knotTheme.textPrimary,
+    paddingVertical: 10,
+  },
+  clearSearchText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: knotTheme.plum,
+  },
   filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: knotRadius.pill,
     borderWidth: 1,
     borderColor: knotTheme.border,
     backgroundColor: knotTheme.surfaceMuted,
@@ -294,7 +349,7 @@ const styles = StyleSheet.create({
   },
   filterText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: knotTheme.textSecondary,
     textTransform: 'capitalize',
   },
@@ -305,24 +360,47 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: knotTheme.border,
     borderRadius: 14,
-    padding: 12,
+    padding: 14,
     gap: 6,
     backgroundColor: knotTheme.surfaceMuted,
+  },
+  historyHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   historyMeta: {
     fontSize: 12,
     fontWeight: '700',
-    color: knotTheme.textSecondary,
+    color: knotTheme.plum,
     textTransform: 'capitalize',
   },
   historyPrompt: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: '700',
     color: knotTheme.textPrimary,
+  },
+  historyAnswersList: {
+    gap: 6,
+    marginTop: 4,
+  },
+  historyAnswerBubble: {
+    backgroundColor: knotTheme.surface,
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: knotTheme.border,
+    gap: 2,
+  },
+  historyAnswerAuthor: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: knotTheme.plum,
   },
   historyAnswer: {
     fontSize: 13,
-    color: knotTheme.textSecondary,
+    color: knotTheme.textPrimary,
     lineHeight: 19,
   },
 });

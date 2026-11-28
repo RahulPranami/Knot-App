@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { KnotIcon } from '@/components/KnotIcon';
 import { KnotLogoMark } from '@/components/KnotLogoMark';
 import { UserAvatar } from '@/features/auth/components/UserAvatar';
-import { knotTheme } from '@/lib/theme';
+import { knotHitSlop, knotShadow, knotTheme } from '@/lib/theme';
 
 export interface AppTabHeaderProps {
   title: string;
@@ -43,16 +44,25 @@ export function AppTabHeader({ title, subtitle }: AppTabHeaderProps) {
     <>
       <View style={styles.topBar}>
         <View style={styles.brandGroup}>
-          <KnotLogoMark size={32} />
-          <View>
-            <Text style={styles.titleText}>{title}</Text>
-            {subtitle ? <Text style={styles.subtitleText}>{subtitle}</Text> : null}
+          <KnotLogoMark size={34} />
+          <View style={styles.titleStack}>
+            <Text style={styles.titleText} numberOfLines={1}>
+              {title}
+            </Text>
+            {subtitle ? (
+              <Text style={styles.subtitleText} numberOfLines={1}>
+                {subtitle}
+              </Text>
+            ) : null}
           </View>
         </View>
 
         <Pressable
-          style={styles.avatarButton}
+          hitSlop={knotHitSlop}
+          accessibilityRole="button"
           accessibilityLabel="Open account menu"
+          accessibilityState={{ expanded: isMenuOpen }}
+          style={({ pressed }) => [styles.avatarButton, pressed && styles.avatarPressed]}
           onPress={() => setIsMenuOpen(true)}>
           <UserAvatar
             imageUrl={user?.imageUrl}
@@ -72,7 +82,8 @@ export function AppTabHeader({ title, subtitle }: AppTabHeaderProps) {
           <Pressable
             style={[
               styles.dropdownCard,
-              { top: insets.top + 56, right: Math.max(insets.right, 16) },
+              knotShadow.hero,
+              { top: insets.top + 58, right: Math.max(insets.right, 16) },
             ]}
             onPress={() => {}}>
             <View style={styles.dropdownHeader}>
@@ -86,13 +97,21 @@ export function AppTabHeader({ title, subtitle }: AppTabHeaderProps) {
 
             <View style={styles.divider} />
 
-            <Pressable style={styles.menuItem} onPress={handleOpenProfile}>
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
+              onPress={handleOpenProfile}>
+              <KnotIcon name="shield" size={16} color={knotTheme.plumDeep} />
               <Text style={styles.menuItemText}>Profile &amp; security</Text>
             </Pressable>
 
             <View style={styles.divider} />
 
-            <Pressable style={styles.menuItem} onPress={handleSignOut}>
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
+              onPress={handleSignOut}>
+              <KnotIcon name="alert" size={16} color={knotTheme.danger} />
               <Text style={styles.menuItemDanger}>Sign out</Text>
             </Pressable>
           </Pressable>
@@ -114,46 +133,59 @@ const styles = StyleSheet.create({
     backgroundColor: knotTheme.surface,
   },
   brandGroup: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
+    paddingRight: 12,
+  },
+  titleStack: {
+    flex: 1,
+    gap: 1,
   },
   titleText: {
     fontSize: 20,
     fontWeight: '800',
+    letterSpacing: -0.2,
     color: knotTheme.plumDeep,
   },
   subtitleText: {
     fontSize: 12,
+    fontWeight: '600',
     color: knotTheme.textSecondary,
   },
   avatarButton: {
-    borderRadius: 22,
+    borderRadius: 24,
     padding: 2,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1.5,
     borderColor: knotTheme.borderStrong,
+    backgroundColor: knotTheme.surfaceMuted,
+  },
+  avatarPressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.96 }],
   },
   menuBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(26, 14, 21, 0.22)',
+    backgroundColor: knotTheme.scrim,
   },
   dropdownCard: {
     position: 'absolute',
-    width: 228,
+    width: 240,
     backgroundColor: knotTheme.surface,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: knotTheme.border,
-    shadowColor: knotTheme.plumDeep,
-    shadowOpacity: 0.14,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
     overflow: 'hidden',
   },
   dropdownHeader: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: knotTheme.surfaceMuted,
     gap: 2,
   },
   dropdownName: {
@@ -170,8 +202,15 @@ const styles = StyleSheet.create({
     backgroundColor: knotTheme.border,
   },
   menuItem: {
-    paddingHorizontal: 14,
-    paddingVertical: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  menuItemPressed: {
+    backgroundColor: knotTheme.surfaceMuted,
   },
   menuItemText: {
     fontSize: 14,

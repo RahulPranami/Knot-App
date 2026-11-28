@@ -2,6 +2,7 @@ import { useAuth } from '@clerk/expo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
+import { subscribeSharedPostgresChannel } from '@/lib/realtime';
 import { useSupabaseClient } from '@/lib/supabase';
 import { knotTheme } from '@/lib/theme';
 import type { Tables } from '@/types/database.types';
@@ -25,16 +26,11 @@ export function useCoupleEvents(coupleId?: string | null) {
   useEffect(() => {
     if (!coupleId) return;
 
-    const channel = supabase
-      .channel(`knot-events-${coupleId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, () => {
+    return subscribeSharedPostgresChannel(supabase, `knot-events-${coupleId}`, (channel) =>
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, () => {
         void queryClient.invalidateQueries({ queryKey: ['couple-events', coupleId] });
-      })
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+      }),
+    );
   }, [coupleId, queryClient, supabase]);
 
   const listQuery = useQuery<Tables<'events'>[]>({

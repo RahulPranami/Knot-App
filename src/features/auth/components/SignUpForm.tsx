@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { KnotIcon } from '@/components/KnotIcon';
-import { knotTheme } from '@/lib/theme';
+import { KnotFeedbackBanner } from '@/components/KnotPrimitives';
+import { knotHitSlop, knotTheme } from '@/lib/theme';
 import { AuthScreenShell } from './AuthScreenShell';
 import { OtpCodeInput } from './OtpCodeInput';
 import { authStyles, getClerkErrorMessage } from './authShared';
@@ -30,6 +31,7 @@ export function SignUpForm() {
   const [step, setStep] = useState<SignUpStep>('form');
   const [emailAddress, setEmailAddress] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [emailCode, setEmailCode] = useState('');
   const [phoneCode, setPhoneCode] = useState('');
 
@@ -213,12 +215,14 @@ export function SignUpForm() {
           editable={!isSubmitting}
         />
 
-        {displayError ? <Text style={authStyles.errorText}>{displayError}</Text> : null}
+        {displayError ? <KnotFeedbackBanner tone="error" message={displayError} /> : null}
 
         <Pressable
-          style={[
+          accessibilityRole="button"
+          style={({ pressed }) => [
             authStyles.primaryButton,
             (isSubmitting || emailCode.length < OTP_LENGTH) && authStyles.primaryButtonDisabled,
+            pressed && !(isSubmitting || emailCode.length < OTP_LENGTH) && authStyles.primaryButtonPressed,
           ]}
           disabled={isSubmitting || emailCode.length < OTP_LENGTH}
           onPress={handleVerifyEmail}>
@@ -226,10 +230,10 @@ export function SignUpForm() {
         </Pressable>
 
         <View style={authStyles.actionRow}>
-          <Pressable disabled={isSubmitting} onPress={handleResendEmailCode}>
+          <Pressable hitSlop={knotHitSlop} disabled={isSubmitting} onPress={handleResendEmailCode}>
             <Text style={authStyles.linkText}>Resend code</Text>
           </Pressable>
-          <Pressable disabled={isSubmitting} onPress={handleResetToForm}>
+          <Pressable hitSlop={knotHitSlop} disabled={isSubmitting} onPress={handleResetToForm}>
             <Text style={authStyles.footerText}>Change email</Text>
           </Pressable>
         </View>
@@ -253,12 +257,14 @@ export function SignUpForm() {
           editable={!isSubmitting}
         />
 
-        {displayError ? <Text style={authStyles.errorText}>{displayError}</Text> : null}
+        {displayError ? <KnotFeedbackBanner tone="error" message={displayError} /> : null}
 
         <Pressable
-          style={[
+          accessibilityRole="button"
+          style={({ pressed }) => [
             authStyles.primaryButton,
             (isSubmitting || phoneCode.length < OTP_LENGTH) && authStyles.primaryButtonDisabled,
+            pressed && !(isSubmitting || phoneCode.length < OTP_LENGTH) && authStyles.primaryButtonPressed,
           ]}
           disabled={isSubmitting || phoneCode.length < OTP_LENGTH}
           onPress={handleVerifyPhone}>
@@ -277,49 +283,65 @@ export function SignUpForm() {
         <Text style={authStyles.subtitle}>Complete the remaining required details for your account.</Text>
 
         {missingFields.includes('first_name') ? (
-          <TextInput
-            style={authStyles.input}
-            autoComplete="given-name"
-            placeholder="First name"
-            placeholderTextColor={knotTheme.textMuted}
-            value={firstName}
-            onChangeText={setFirstName}
-          />
+          <View style={authStyles.fieldGroup}>
+            <Text style={authStyles.fieldLabel}>First name</Text>
+            <TextInput
+              style={authStyles.input}
+              autoComplete="given-name"
+              accessibilityLabel="First name"
+              placeholder="First name"
+              placeholderTextColor={knotTheme.textMuted}
+              value={firstName}
+              onChangeText={setFirstName}
+            />
+          </View>
         ) : null}
 
         {missingFields.includes('last_name') ? (
-          <TextInput
-            style={authStyles.input}
-            autoComplete="family-name"
-            placeholder="Last name"
-            placeholderTextColor={knotTheme.textMuted}
-            value={lastName}
-            onChangeText={setLastName}
-          />
+          <View style={authStyles.fieldGroup}>
+            <Text style={authStyles.fieldLabel}>Last name</Text>
+            <TextInput
+              style={authStyles.input}
+              autoComplete="family-name"
+              accessibilityLabel="Last name"
+              placeholder="Last name"
+              placeholderTextColor={knotTheme.textMuted}
+              value={lastName}
+              onChangeText={setLastName}
+            />
+          </View>
         ) : null}
 
         {missingFields.includes('username') ? (
-          <TextInput
-            style={authStyles.input}
-            autoCapitalize="none"
-            autoComplete="username"
-            placeholder="Username"
-            placeholderTextColor={knotTheme.textMuted}
-            value={username}
-            onChangeText={setUsername}
-          />
+          <View style={authStyles.fieldGroup}>
+            <Text style={authStyles.fieldLabel}>Username</Text>
+            <TextInput
+              style={authStyles.input}
+              autoCapitalize="none"
+              autoComplete="username"
+              accessibilityLabel="Username"
+              placeholder="Username"
+              placeholderTextColor={knotTheme.textMuted}
+              value={username}
+              onChangeText={setUsername}
+            />
+          </View>
         ) : null}
 
         {missingFields.includes('phone_number') ? (
-          <TextInput
-            style={authStyles.input}
-            keyboardType="phone-pad"
-            autoComplete="tel"
-            placeholder="Phone number (e.g. +15551234567)"
-            placeholderTextColor={knotTheme.textMuted}
-            value={phoneNumber}
-            onChangeText={setPhoneNumber}
-          />
+          <View style={authStyles.fieldGroup}>
+            <Text style={authStyles.fieldLabel}>Phone number</Text>
+            <TextInput
+              style={authStyles.input}
+              keyboardType="phone-pad"
+              autoComplete="tel"
+              accessibilityLabel="Phone number"
+              placeholder="Phone number (e.g. +15551234567)"
+              placeholderTextColor={knotTheme.textMuted}
+              value={phoneNumber}
+              onChangeText={setPhoneNumber}
+            />
+          </View>
         ) : null}
 
         {missingFields.includes('legal_accepted') ? (
@@ -331,10 +353,15 @@ export function SignUpForm() {
           </Pressable>
         ) : null}
 
-        {displayError ? <Text style={authStyles.errorText}>{displayError}</Text> : null}
+        {displayError ? <KnotFeedbackBanner tone="error" message={displayError} /> : null}
 
         <Pressable
-          style={[authStyles.primaryButton, isSubmitting && authStyles.primaryButtonDisabled]}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            authStyles.primaryButton,
+            isSubmitting && authStyles.primaryButtonDisabled,
+            pressed && !isSubmitting && authStyles.primaryButtonPressed,
+          ]}
           disabled={isSubmitting}
           onPress={handleSubmitMissingFields}>
           <Text style={authStyles.primaryButtonText}>{isSubmitting ? 'Saving...' : 'Continue'}</Text>
@@ -350,31 +377,58 @@ export function SignUpForm() {
       <Text style={authStyles.title}>Create account</Text>
       <Text style={authStyles.subtitle}>Sign up with your email and password.</Text>
 
-      <TextInput
-        style={authStyles.input}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        placeholder="Enter email"
-        placeholderTextColor={knotTheme.textMuted}
-        value={emailAddress}
-        onChangeText={setEmailAddress}
-      />
+      <View style={authStyles.fieldGroup}>
+        <Text style={authStyles.fieldLabel}>Email address</Text>
+        <TextInput
+          style={authStyles.input}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          accessibilityLabel="Email address"
+          placeholder="you@example.com"
+          placeholderTextColor={knotTheme.textMuted}
+          value={emailAddress}
+          onChangeText={setEmailAddress}
+        />
+      </View>
 
-      <TextInput
-        style={authStyles.input}
-        autoComplete="new-password"
-        placeholder="Enter password"
-        placeholderTextColor={knotTheme.textMuted}
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-      />
+      <View style={authStyles.fieldGroup}>
+        <Text style={authStyles.fieldLabel}>Password</Text>
+        <View style={authStyles.passwordRow}>
+          <TextInput
+            style={authStyles.passwordInput}
+            autoComplete="new-password"
+            accessibilityLabel="Password"
+            placeholder="Create a password"
+            placeholderTextColor={knotTheme.textMuted}
+            secureTextEntry={!showPassword}
+            value={password}
+            onChangeText={setPassword}
+          />
+          <Pressable
+            hitSlop={knotHitSlop}
+            accessibilityRole="button"
+            accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+            style={authStyles.eyeButton}
+            onPress={() => setShowPassword((prev) => !prev)}>
+            <KnotIcon
+              name={showPassword ? 'eye-off' : 'eye'}
+              size={18}
+              color={knotTheme.textSecondary}
+            />
+          </Pressable>
+        </View>
+      </View>
 
-      {displayError ? <Text style={authStyles.errorText}>{displayError}</Text> : null}
+      {displayError ? <KnotFeedbackBanner tone="error" message={displayError} /> : null}
 
       <Pressable
-        style={[authStyles.primaryButton, isSubmitting && authStyles.primaryButtonDisabled]}
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          authStyles.primaryButton,
+          isSubmitting && authStyles.primaryButtonDisabled,
+          pressed && !isSubmitting && authStyles.primaryButtonPressed,
+        ]}
         disabled={isSubmitting}
         onPress={handleSignUp}>
         <Text style={authStyles.primaryButtonText}>{isSubmitting ? 'Creating account...' : 'Sign up'}</Text>
@@ -386,7 +440,7 @@ export function SignUpForm() {
       <View style={authStyles.footerRow}>
         <Text style={authStyles.footerText}>Already have an account?</Text>
         <Link href="/(auth)/sign-in" asChild>
-          <Pressable>
+          <Pressable hitSlop={knotHitSlop}>
             <Text style={authStyles.linkText}>Sign in</Text>
           </Pressable>
         </Link>

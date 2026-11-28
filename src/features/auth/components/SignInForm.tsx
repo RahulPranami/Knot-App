@@ -3,7 +3,9 @@ import { type Href, Link, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
-import { knotTheme } from '@/lib/theme';
+import { KnotIcon } from '@/components/KnotIcon';
+import { KnotFeedbackBanner } from '@/components/KnotPrimitives';
+import { knotHitSlop, knotTheme } from '@/lib/theme';
 import { AuthScreenShell } from './AuthScreenShell';
 import { OtpCodeInput } from './OtpCodeInput';
 import { authStyles, getClerkErrorMessage } from './authShared';
@@ -22,8 +24,10 @@ export function SignInForm() {
   const [step, setStep] = useState<SignInStep>('sign_in');
   const [emailAddress, setEmailAddress] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [resetCode, setResetCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const isSubmitting = fetchStatus === 'fetching';
@@ -146,28 +150,37 @@ export function SignInForm() {
           <Text style={authStyles.title}>Reset password</Text>
           <Text style={authStyles.subtitle}>Enter your account email to receive a 6-digit reset code.</Text>
 
-          <TextInput
-            style={authStyles.input}
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            placeholder="Enter email"
-            placeholderTextColor={knotTheme.textMuted}
-            value={emailAddress}
-            onChangeText={setEmailAddress}
-          />
+          <View style={authStyles.fieldGroup}>
+            <Text style={authStyles.fieldLabel}>Email address</Text>
+            <TextInput
+              style={authStyles.input}
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              accessibilityLabel="Email address"
+              placeholder="you@example.com"
+              placeholderTextColor={knotTheme.textMuted}
+              value={emailAddress}
+              onChangeText={setEmailAddress}
+            />
+          </View>
 
-          {displayError ? <Text style={authStyles.errorText}>{displayError}</Text> : null}
+          {displayError ? <KnotFeedbackBanner tone="error" message={displayError} /> : null}
 
           <Pressable
-            style={[authStyles.primaryButton, isSubmitting && authStyles.primaryButtonDisabled]}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              authStyles.primaryButton,
+              isSubmitting && authStyles.primaryButtonDisabled,
+              pressed && !isSubmitting && authStyles.primaryButtonPressed,
+            ]}
             disabled={isSubmitting}
             onPress={handleSendResetCode}>
             <Text style={authStyles.primaryButtonText}>{isSubmitting ? 'Sending...' : 'Send reset code'}</Text>
           </Pressable>
 
           <View style={authStyles.footerRow}>
-            <Pressable onPress={handleBackToSignIn}>
+            <Pressable hitSlop={knotHitSlop} onPress={handleBackToSignIn}>
               <Text style={authStyles.linkText}>Back to sign in</Text>
             </Pressable>
           </View>
@@ -191,12 +204,14 @@ export function SignInForm() {
             editable={!isSubmitting}
           />
 
-          {displayError ? <Text style={authStyles.errorText}>{displayError}</Text> : null}
+          {displayError ? <KnotFeedbackBanner tone="error" message={displayError} /> : null}
 
           <Pressable
-            style={[
+            accessibilityRole="button"
+            style={({ pressed }) => [
               authStyles.primaryButton,
               (isSubmitting || resetCode.length < OTP_LENGTH) && authStyles.primaryButtonDisabled,
+              pressed && !(isSubmitting || resetCode.length < OTP_LENGTH) && authStyles.primaryButtonPressed,
             ]}
             disabled={isSubmitting || resetCode.length < OTP_LENGTH}
             onPress={handleVerifyResetCode}>
@@ -204,10 +219,10 @@ export function SignInForm() {
           </Pressable>
 
           <View style={authStyles.actionRow}>
-            <Pressable disabled={isSubmitting} onPress={handleSendResetCode}>
+            <Pressable hitSlop={knotHitSlop} disabled={isSubmitting} onPress={handleSendResetCode}>
               <Text style={authStyles.linkText}>Resend code</Text>
             </Pressable>
-            <Pressable disabled={isSubmitting} onPress={handleBackToSignIn}>
+            <Pressable hitSlop={knotHitSlop} disabled={isSubmitting} onPress={handleBackToSignIn}>
               <Text style={authStyles.footerText}>Back to sign in</Text>
             </Pressable>
           </View>
@@ -223,20 +238,43 @@ export function SignInForm() {
           <Text style={authStyles.title}>Choose a new password</Text>
           <Text style={authStyles.subtitle}>Set a new password for {emailAddress.trim()}.</Text>
 
-          <TextInput
-            style={authStyles.input}
-            autoComplete="new-password"
-            placeholder="New password"
-            placeholderTextColor={knotTheme.textMuted}
-            secureTextEntry
-            value={newPassword}
-            onChangeText={setNewPassword}
-          />
+          <View style={authStyles.fieldGroup}>
+            <Text style={authStyles.fieldLabel}>New password</Text>
+            <View style={authStyles.passwordRow}>
+              <TextInput
+                style={authStyles.passwordInput}
+                autoComplete="new-password"
+                accessibilityLabel="New password"
+                placeholder="Enter new password"
+                placeholderTextColor={knotTheme.textMuted}
+                secureTextEntry={!showNewPassword}
+                value={newPassword}
+                onChangeText={setNewPassword}
+              />
+              <Pressable
+                hitSlop={knotHitSlop}
+                accessibilityRole="button"
+                accessibilityLabel={showNewPassword ? 'Hide password' : 'Show password'}
+                style={authStyles.eyeButton}
+                onPress={() => setShowNewPassword((prev) => !prev)}>
+                <KnotIcon
+                  name={showNewPassword ? 'eye-off' : 'eye'}
+                  size={18}
+                  color={knotTheme.textSecondary}
+                />
+              </Pressable>
+            </View>
+          </View>
 
-          {displayError ? <Text style={authStyles.errorText}>{displayError}</Text> : null}
+          {displayError ? <KnotFeedbackBanner tone="error" message={displayError} /> : null}
 
           <Pressable
-            style={[authStyles.primaryButton, isSubmitting && authStyles.primaryButtonDisabled]}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              authStyles.primaryButton,
+              isSubmitting && authStyles.primaryButtonDisabled,
+              pressed && !isSubmitting && authStyles.primaryButtonPressed,
+            ]}
             disabled={isSubmitting}
             onPress={handleSubmitNewPassword}>
             <Text style={authStyles.primaryButtonText}>{isSubmitting ? 'Updating...' : 'Update password'}</Text>
@@ -249,32 +287,55 @@ export function SignInForm() {
   return (
     <AuthScreenShell>
       <View style={authStyles.container}>
-        <Text style={authStyles.title}>Sign in</Text>
+        <Text style={authStyles.title}>Welcome back</Text>
         <Text style={authStyles.subtitle}>Sign in with your email and password.</Text>
 
-        <TextInput
-          style={authStyles.input}
-          autoCapitalize="none"
-          autoComplete="email"
-          keyboardType="email-address"
-          placeholder="Enter email"
-          placeholderTextColor={knotTheme.textMuted}
-          value={emailAddress}
-          onChangeText={setEmailAddress}
-        />
+        <View style={authStyles.fieldGroup}>
+          <Text style={authStyles.fieldLabel}>Email address</Text>
+          <TextInput
+            style={authStyles.input}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            accessibilityLabel="Email address"
+            placeholder="you@example.com"
+            placeholderTextColor={knotTheme.textMuted}
+            value={emailAddress}
+            onChangeText={setEmailAddress}
+          />
+        </View>
 
-        <TextInput
-          style={authStyles.input}
-          autoComplete="password"
-          placeholder="Enter password"
-          placeholderTextColor={knotTheme.textMuted}
-          secureTextEntry
-          value={password}
-          onChangeText={setPassword}
-        />
+        <View style={authStyles.fieldGroup}>
+          <Text style={authStyles.fieldLabel}>Password</Text>
+          <View style={authStyles.passwordRow}>
+            <TextInput
+              style={authStyles.passwordInput}
+              autoComplete="password"
+              accessibilityLabel="Password"
+              placeholder="Enter password"
+              placeholderTextColor={knotTheme.textMuted}
+              secureTextEntry={!showPassword}
+              value={password}
+              onChangeText={setPassword}
+            />
+            <Pressable
+              hitSlop={knotHitSlop}
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+              style={authStyles.eyeButton}
+              onPress={() => setShowPassword((prev) => !prev)}>
+              <KnotIcon
+                name={showPassword ? 'eye-off' : 'eye'}
+                size={18}
+                color={knotTheme.textSecondary}
+              />
+            </Pressable>
+          </View>
+        </View>
 
         <View style={authStyles.actionRow}>
           <Pressable
+            hitSlop={knotHitSlop}
             onPress={() => {
               setSubmitError(null);
               setStep('forgot_email');
@@ -283,10 +344,15 @@ export function SignInForm() {
           </Pressable>
         </View>
 
-        {displayError ? <Text style={authStyles.errorText}>{displayError}</Text> : null}
+        {displayError ? <KnotFeedbackBanner tone="error" message={displayError} /> : null}
 
         <Pressable
-          style={[authStyles.primaryButton, isSubmitting && authStyles.primaryButtonDisabled]}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            authStyles.primaryButton,
+            isSubmitting && authStyles.primaryButtonDisabled,
+            pressed && !isSubmitting && authStyles.primaryButtonPressed,
+          ]}
           disabled={isSubmitting}
           onPress={handleSignIn}>
           <Text style={authStyles.primaryButtonText}>{isSubmitting ? 'Signing in...' : 'Sign in'}</Text>
@@ -295,7 +361,7 @@ export function SignInForm() {
         <View style={authStyles.footerRow}>
           <Text style={authStyles.footerText}>Don&apos;t have an account?</Text>
           <Link href="/(auth)/sign-up" asChild>
-            <Pressable>
+            <Pressable hitSlop={knotHitSlop}>
               <Text style={authStyles.linkText}>Sign up</Text>
             </Pressable>
           </Link>

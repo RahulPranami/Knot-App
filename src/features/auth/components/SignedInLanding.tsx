@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppTabHeader } from '@/components/AppTabHeader';
+import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import { useCoupleConnection } from '@/features/couple/api/useCoupleConnection';
 import { PartnerLinkingCard } from '@/features/couple/components/PartnerLinkingCard';
 import { knotTheme } from '@/lib/theme';
@@ -18,10 +19,22 @@ export interface SignedInLandingProps {
 export function SignedInLanding({ initialInviteCode }: SignedInLandingProps) {
   const { userId } = useAuth();
   const { user } = useUser();
-  const { data } = useCoupleConnection();
+  const { data, isLoading } = useCoupleConnection();
 
   if (data?.couple) {
     return <Redirect href="/(tabs)/home" />;
+  }
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'bottom', 'left']}>
+        <AppTabHeader title="Knot" subtitle="Loading space" />
+        <View style={styles.scrollContent}>
+          <KnotSkeletonCard lines={3} />
+          <KnotSkeletonCard lines={3} />
+        </View>
+      </SafeAreaView>
+    );
   }
 
   const primaryEmail = user?.primaryEmailAddress?.emailAddress ?? 'No email set';

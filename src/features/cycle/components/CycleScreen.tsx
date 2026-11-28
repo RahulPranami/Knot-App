@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { KnotButton, KnotFeedbackBanner } from '@/components/KnotPrimitives';
 import {
   formatSupabaseError,
   useCoupleConnection,
@@ -268,20 +269,20 @@ export function CycleScreen() {
           onChangeText={setMood}
         />
 
-        {error ? <Text style={profileStyles.errorText}>{error}</Text> : null}
-        {feedback ? <Text style={profileStyles.statusText}>{feedback}</Text> : null}
+        {error ? <KnotFeedbackBanner tone="error" message={error} /> : null}
+        {feedback ? <KnotFeedbackBanner tone="success" message={feedback} /> : null}
 
-        <Pressable
-          style={profileStyles.primaryButton}
+        <KnotButton
+          label={saveLog.isPending ? 'Saving...' : 'Save today’s cycle log'}
+          icon="check"
+          variant="primary"
+          loading={saveLog.isPending}
           onPress={() =>
             void saveLog
               .mutateAsync()
               .catch((err) => setError(formatSupabaseError(err, 'Failed to save log')))
-          }>
-          <Text style={profileStyles.primaryButtonText}>
-            {saveLog.isPending ? 'Saving...' : 'Save today’s cycle log'}
-          </Text>
-        </Pressable>
+          }
+        />
       </View>
 
       <View style={profileStyles.card}>

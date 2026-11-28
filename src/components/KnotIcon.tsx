@@ -31,24 +31,51 @@ export type KnotIconName =
   | 'qr'
   | 'refresh'
   | 'shield'
-  | 'alert';
+  | 'alert'
+  | 'chevron-left'
+  | 'chevron-right'
+  | 'eye'
+  | 'eye-off'
+  | 'clock'
+  | 'search'
+  | 'wallet'
+  | 'activity'
+  | 'users'
+  | 'edit'
+  | 'send'
+  | 'info';
 
 export interface KnotIconProps {
   name: KnotIconName | string;
   size?: number;
   color?: ColorValue;
   filled?: boolean;
+  /** Decorative icons alongside visible text should stay hidden from screen readers. */
+  decorative?: boolean;
 }
 
 /**
- * Canonical SVG icon primitive (react-native-svg). Replaces all Unicode emojis across Knot.
+ * Canonical SVG icon primitive (react-native-svg). Replaces all Unicode emojis and text arrows across Knot.
  */
-export function KnotIcon({ name, size = 18, color = '#55273D', filled = false }: KnotIconProps) {
+export function KnotIcon({
+  name,
+  size = 18,
+  color = '#55273D',
+  filled = false,
+  decorative = true,
+}: KnotIconProps) {
   const strokeWidth = 2;
   const fill = filled ? color : 'none';
 
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      accessible={!decorative}
+      importantForAccessibility={decorative ? 'no-hide-descendants' : 'auto'}
+      accessibilityElementsHidden={decorative}>
       {name === 'flame' ? (
         <Path
           d="M12 2C9.5 6 6 8.5 6 13.5C6 17.5 8.7 21 12 21C15.3 21 18 17.5 18 13.5C18 10.5 16.5 8.2 14.8 6.5C14.5 8.3 13.5 9.2 12.2 9.5C12.8 7.3 12.6 4.6 12 2Z"
@@ -333,6 +360,118 @@ export function KnotIcon({ name, size = 18, color = '#55273D', filled = false }:
           <Circle cx={12} cy={16.5} r={1} fill={color} />
         </>
       ) : null}
+
+      {name === 'chevron-left' ? (
+        <Path
+          d="M15 6L9 12L15 18"
+          stroke={color}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : null}
+
+      {name === 'chevron-right' ? (
+        <Path
+          d="M9 6L15 12L9 18"
+          stroke={color}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : null}
+
+      {name === 'eye' ? (
+        <>
+          <Path
+            d="M2 12C4.5 7.5 8 5.5 12 5.5C16 5.5 19.5 7.5 22 12C19.5 16.5 16 18.5 12 18.5C8 18.5 4.5 16.5 2 12Z"
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeLinejoin="round"
+          />
+          <Circle cx={12} cy={12} r={3} stroke={color} strokeWidth={strokeWidth} />
+        </>
+      ) : null}
+
+      {name === 'eye-off' ? (
+        <>
+          <Path
+            d="M3 3L21 21M10.6 10.6A2.5 2.5 0 0 0 13.4 13.4M6.5 6.5C4.5 7.9 3 9.8 2 12C4.5 16.5 8 18.5 12 18.5C13.9 18.5 15.6 18 17.2 17.1M9.9 5.8C10.6 5.6 11.3 5.5 12 5.5C16 5.5 19.5 7.5 22 12C21.3 13.3 20.5 14.4 19.5 15.3"
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
+      ) : null}
+
+      {name === 'clock' ? (
+        <>
+          <Circle cx={12} cy={12} r={9} stroke={color} strokeWidth={strokeWidth} />
+          <Path d="M12 7V12L15.5 14" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      ) : null}
+
+      {name === 'search' ? (
+        <>
+          <Circle cx={11} cy={11} r={7} stroke={color} strokeWidth={strokeWidth} />
+          <Line x1={16.5} y1={16.5} x2={21} y2={21} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+        </>
+      ) : null}
+
+      {name === 'wallet' ? (
+        <>
+          <Rect x={3} y={6} width={18} height={13} rx={2.5} stroke={color} strokeWidth={strokeWidth} />
+          <Path d="M16 12.5H21V14.5H16A1 1 0 0 1 16 12.5Z" stroke={color} strokeWidth={strokeWidth} />
+          <Path d="M5 6V5A2 2 0 0 1 7 3H17" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+        </>
+      ) : null}
+
+      {name === 'activity' ? (
+        <Path
+          d="M3 12H7L10 5L14 19L17 12H21"
+          stroke={color}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : null}
+
+      {name === 'users' ? (
+        <>
+          <Circle cx={9} cy={8.5} r={3} stroke={color} strokeWidth={strokeWidth} />
+          <Path d="M3.5 19.5C3.5 16.5 6 14.5 9 14.5C12 14.5 14.5 16.5 14.5 19.5" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+          <Circle cx={16.5} cy={9.5} r={2.3} stroke={color} strokeWidth={strokeWidth} />
+          <Path d="M16 14.8C18.5 15.1 20.5 16.9 20.5 19.5" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+        </>
+      ) : null}
+
+      {name === 'edit' ? (
+        <Path
+          d="M4 20H8L18.5 9.5A2.1 2.1 0 0 0 15.5 6.5L5 17V20Z"
+          stroke={color}
+          strokeWidth={strokeWidth}
+          strokeLinejoin="round"
+        />
+      ) : null}
+
+      {name === 'send' ? (
+        <Path
+          d="M21 3L10 14M21 3L14 21L10 14L3 10L21 3Z"
+          stroke={color}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : null}
+
+      {name === 'info' ? (
+        <>
+          <Circle cx={12} cy={12} r={9} stroke={color} strokeWidth={strokeWidth} />
+          <Line x1={12} y1={11} x2={12} y2={16} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+          <Circle cx={12} cy={8} r={1} fill={color} />
+        </>
+      ) : null}
     </Svg>
   );
 }
@@ -368,4 +507,16 @@ const KNOWN_ICONS = new Set([
   'refresh',
   'shield',
   'alert',
+  'chevron-left',
+  'chevron-right',
+  'eye',
+  'eye-off',
+  'clock',
+  'search',
+  'wallet',
+  'activity',
+  'users',
+  'edit',
+  'send',
+  'info',
 ]);

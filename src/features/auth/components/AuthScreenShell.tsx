@@ -35,19 +35,19 @@ export function AuthScreenShell({ children }: AuthScreenShellProps) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: knotTheme.surface,
+    backgroundColor: knotTheme.background,
   },
   flex: {
     flex: 1,
   },
   brandRow: {
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: 24,
+    padding: 20,
     gap: 12,
   },
 });

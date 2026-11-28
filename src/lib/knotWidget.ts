@@ -46,26 +46,30 @@ export function syncAndroidWidget(snapshot: KnotWidgetSnapshot): boolean {
   const streak = snapshot.streak ?? '0';
   const prompt = snapshot.prompt ?? 'Open Knot to answer today’s daily question.';
 
-  if (nativeWidgetModule.updateAllWidgets) {
-    nativeWidgetModule.updateAllWidgets(
-      title,
-      mood,
-      streak,
-      prompt,
-      snapshot.petName ?? 'Mochi',
-      snapshot.treeLabel ?? 'Sprout tree',
-      snapshot.houseLabel ?? mood,
-      snapshot.meetupHeadline ?? 'Plan next meetup',
-      snapshot.meetupSubline ?? 'Open Calendar or LDR toolkit',
-      snapshot.noteSender ?? 'Spark Love Note',
-      snapshot.noteText ?? 'Send your partner a quick note today.',
-    );
-    return true;
-  }
+  try {
+    if (nativeWidgetModule.updateAllWidgets) {
+      nativeWidgetModule.updateAllWidgets(
+        title,
+        mood,
+        streak,
+        prompt,
+        snapshot.petName ?? 'Mochi',
+        snapshot.treeLabel ?? 'Sprout tree',
+        snapshot.houseLabel ?? mood,
+        snapshot.meetupHeadline ?? 'Plan next meetup',
+        snapshot.meetupSubline ?? 'Open Calendar or LDR toolkit',
+        snapshot.noteSender ?? 'Spark Love Note',
+        snapshot.noteText ?? 'Send your partner a quick note today.',
+      );
+      return true;
+    }
 
-  if (nativeWidgetModule.updateWidget) {
-    nativeWidgetModule.updateWidget(title, mood, streak, prompt);
-    return true;
+    if (nativeWidgetModule.updateWidget) {
+      nativeWidgetModule.updateWidget(title, mood, streak, prompt);
+      return true;
+    }
+  } catch {
+    return false;
   }
 
   return false;

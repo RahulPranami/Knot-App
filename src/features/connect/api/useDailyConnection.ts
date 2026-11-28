@@ -2,6 +2,7 @@ import { useAuth } from '@clerk/expo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
+import { subscribeSharedPostgresChannel } from '@/lib/realtime';
 import { useSupabaseClient } from '@/lib/supabase';
 import type { Tables } from '@/types/database.types';
 
@@ -39,30 +40,26 @@ export function useDailyConnection(coupleId?: string | null) {
   useEffect(() => {
     if (!coupleId || !userId) return;
 
-    const channel = supabase
-      .channel(`knot-home-${coupleId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'daily_questions' }, () => {
-        void queryClient.invalidateQueries({ queryKey: ['daily-connection', coupleId, userId] });
-        void queryClient.invalidateQueries({ queryKey: ['question-history', coupleId] });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'question_answers' }, () => {
-        void queryClient.invalidateQueries({ queryKey: ['daily-connection', coupleId, userId] });
-        void queryClient.invalidateQueries({ queryKey: ['question-history', coupleId] });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'streaks' }, () => {
-        void queryClient.invalidateQueries({ queryKey: ['daily-connection', coupleId, userId] });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bond_worlds' }, () => {
-        void queryClient.invalidateQueries({ queryKey: ['daily-connection', coupleId, userId] });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'pet_interactions' }, () => {
-        void queryClient.invalidateQueries({ queryKey: ['daily-connection', coupleId, userId] });
-      })
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    return subscribeSharedPostgresChannel(supabase, `knot-home-${coupleId}-${userId}`, (channel) =>
+      channel
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'daily_questions' }, () => {
+          void queryClient.invalidateQueries({ queryKey: ['daily-connection', coupleId, userId] });
+          void queryClient.invalidateQueries({ queryKey: ['question-history', coupleId] });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'question_answers' }, () => {
+          void queryClient.invalidateQueries({ queryKey: ['daily-connection', coupleId, userId] });
+          void queryClient.invalidateQueries({ queryKey: ['question-history', coupleId] });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'streaks' }, () => {
+          void queryClient.invalidateQueries({ queryKey: ['daily-connection', coupleId, userId] });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'bond_worlds' }, () => {
+          void queryClient.invalidateQueries({ queryKey: ['daily-connection', coupleId, userId] });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'pet_interactions' }, () => {
+          void queryClient.invalidateQueries({ queryKey: ['daily-connection', coupleId, userId] });
+        }),
+    );
   }, [coupleId, queryClient, supabase, userId]);
 
   const todayQuery = useQuery<DailyQuestionBundle>({

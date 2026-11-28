@@ -4,6 +4,8 @@ import { type Href, useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { KnotIcon } from '@/components/KnotIcon';
+import { KnotFeedbackBanner } from '@/components/KnotPrimitives';
 import {
   formatSupabaseError,
   useCoupleConnection,
@@ -162,12 +164,15 @@ export function ProfileHubScreen() {
         {items.map((item, index) => (
           <Fragment key={item.id}>
             {index > 0 ? <View style={styles.divider} /> : null}
-            <Pressable style={styles.menuRow} onPress={() => router.push(item.href)}>
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.menuRow, pressed && { backgroundColor: knotTheme.surfaceMuted }]}
+              onPress={() => router.push(item.href)}>
               <View style={styles.menuCopy}>
                 <Text style={styles.menuTitle}>{item.title}</Text>
                 <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
               </View>
-              <Text style={styles.chevron}>›</Text>
+              <KnotIcon name="chevron-right" size={16} color={knotTheme.textMuted} />
             </Pressable>
           </Fragment>
         ))}
@@ -267,8 +272,8 @@ export function ProfileHubScreen() {
           <Text style={profileStyles.secondaryButtonText}>Schedule 21:00 check-in nudge</Text>
         </Pressable>
 
-        {prefMessage ? <Text style={profileStyles.statusText}>{prefMessage}</Text> : null}
-        {prefError ? <Text style={profileStyles.errorText}>{prefError}</Text> : null}
+        {prefMessage ? <KnotFeedbackBanner tone="success" message={prefMessage} /> : null}
+        {prefError ? <KnotFeedbackBanner tone="error" message={prefError} /> : null}
       </View>
 
       <View style={profileStyles.card}>

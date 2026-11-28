@@ -546,11 +546,15 @@ class KnotWidgetModule(private val reactContext: ReactApplicationContext) :
   }
 
   private fun refreshProvider(cls: Class<out AppWidgetProvider>, provider: AppWidgetProvider) {
-    val manager = AppWidgetManager.getInstance(reactContext)
-    val component = ComponentName(reactContext, cls)
-    val ids = manager.getAppWidgetIds(component)
-    if (ids.isNotEmpty()) {
-      provider.onUpdate(reactContext, manager, ids)
+    try {
+      val manager = AppWidgetManager.getInstance(reactContext) ?: return
+      val component = ComponentName(reactContext, cls)
+      val ids = manager.getAppWidgetIds(component)
+      if (ids.isNotEmpty()) {
+        provider.onUpdate(reactContext, manager, ids)
+      }
+    } catch (_: Throwable) {
+      // Never crash the JS bridge if launcher AppWidgetManager throws on OEM devices.
     }
   }
 }
@@ -668,6 +672,17 @@ module.exports = function withKnotWidget(config) {
       fs.writeFileSync(path.join(resDir, 'xml', 'knot_pet_widget_info.xml'), WIDGET_PET_INFO_XML);
       fs.writeFileSync(path.join(resDir, 'xml', 'knot_countdown_widget_info.xml'), WIDGET_COUNTDOWN_INFO_XML);
       fs.writeFileSync(path.join(resDir, 'xml', 'knot_note_widget_info.xml'), WIDGET_NOTE_INFO_XML);
+
+      const proguardPath = path.join(androidRoot, 'app', 'proguard-rules.pro');
+      if (fs.existsSync(proguardPath)) {
+        const existingProguard = fs.readFileSync(proguardPath, 'utf8');
+        if (!existingProguard.includes('com.rahulpranami.Knot.**')) {
+          fs.writeFileSync(
+            proguardPath,
+            `${existingProguard.trimEnd()}\n\n# Knot native modules, widgets, worklets, SVG & Clerk\n-keep class com.rahulpranami.Knot.** { *; }\n-keep class com.swmansion.worklets.** { *; }\n-keep class com.swmansion.gesturehandler.** { *; }\n-keep class com.horcrux.svg.** { *; }\n-keep class expo.modules.** { *; }\n-keep class com.clerk.** { *; }\n`,
+          );
+        }
+      }
 
       return modConfig;
     },

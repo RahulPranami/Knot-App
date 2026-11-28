@@ -51,19 +51,29 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: knotTheme.coral,
+        tabBarHideOnKeyboard: true,
+        tabBarActiveTintColor: knotTheme.coralInk,
         tabBarInactiveTintColor: knotTheme.textMuted,
         tabBarStyle: {
           backgroundColor: knotTheme.surface,
           borderTopColor: knotTheme.border,
           borderTopWidth: 1,
-          height: 58 + insets.bottom,
-          paddingTop: 6,
-          paddingBottom: Math.max(insets.bottom, 8),
+          height: 62 + insets.bottom,
+          paddingTop: 8,
+          paddingBottom: Math.max(insets.bottom, 10),
+          shadowColor: knotTheme.plumDeep,
+          shadowOpacity: 0.06,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: -4 },
+          elevation: 8,
+        },
+        tabBarItemStyle: {
+          paddingVertical: 2,
         },
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '700',
+          letterSpacing: 0.1,
         },
       }}>
       <Tabs.Screen

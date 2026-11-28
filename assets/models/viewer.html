@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Knot · 3D Bond Models Viewer</title>
+    <script
+      type="module"
+      src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
+    <style>
+      :root {
+        --bg: #fff9fa;
+        --surface: #ffffff;
+        --surface-muted: #fdf6f8;
+        --border: #eedce2;
+        --plum-deep: #55273d;
+        --plum: #79354c;
+        --coral: #be3f44;
+        --coral-btn: #c94449;
+        --coral-tint: #fff1f2;
+        --text: #24111a;
+        --text-secondary: #6b525d;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: rgba(255, 249, 250, 0.92);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border);
+        padding: 16px 24px;
+      }
+
+      .header-inner {
+        max-width: 1200px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 800;
+        color: var(--plum-deep);
+        letter-spacing: -0.02em;
+      }
+
+      .subtitle {
+        margin: 2px 0 0;
+        font-size: 13px;
+        color: var(--text-secondary);
+      }
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      button {
+        appearance: none;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--plum-deep);
+        font-weight: 700;
+        font-size: 13px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: transform 0.12s ease, background 0.15s ease;
+      }
+
+      button:hover {
+        background: var(--surface-muted);
+      }
+
+      button:active {
+        transform: scale(0.97);
+      }
+
+      button.active {
+        background: var(--plum);
+        color: #fff;
+        border-color: var(--plum);
+      }
+
+      main {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 18px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 8px 24px rgba(85, 39, 61, 0.06);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .viewer-box {
+        position: relative;
+        height: 290px;
+        background: radial-gradient(circle at 50% 45%, #ffffff 0%, #fdf6f8 68%, #f4e4ea 100%);
+        border-bottom: 1px solid var(--border);
+      }
+
+      model-viewer {
+        width: 100%;
+        height: 100%;
+        --poster-color: transparent;
+      }
+
+      .card-body {
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .card-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--plum-deep);
+        margin: 0;
+      }
+
+      .badge {
+        font-size: 12px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--coral);
+        background: var(--coral-tint);
+        padding: 3px 9px;
+        border-radius: 999px;
+      }
+
+      .meta {
+        font-size: 13px;
+        color: var(--text-secondary);
+        margin: 0;
+      }
+
+      .meta a {
+        color: var(--plum);
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .meta a:hover {
+        text-decoration: underline;
+      }
+
+      .card-actions {
+        margin-top: 4px;
+        display: flex;
+        gap: 8px;
+      }
+
+      .primary-btn {
+        background: var(--coral-btn);
+        color: #fff;
+        border-color: var(--coral-btn);
+      }
+
+      .primary-btn:hover {
+        background: var(--coral);
+      }
+
+      .inspector {
+        position: fixed;
+        inset: 0;
+        background: rgba(36, 17, 26, 0.72);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        z-index: 50;
+      }
+
+      .inspector.open {
+        display: flex;
+      }
+
+      .inspector-card {
+        width: min(920px, 100%);
+        height: min(680px, 90vh);
+        background: var(--surface);
+        border-radius: 22px;
+        border: 1px solid var(--border);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .inspector-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface-muted);
+      }
+
+      .inspector-stage {
+        flex: 1;
+        background: radial-gradient(circle at 50% 45%, #ffffff 0%, #fdf6f8 68%, #f4e4ea 100%);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-inner">
+        <div>
+          <h1>Knot · 3D Bond Models</h1>
+          <p class="subtitle">Drag to orbit, scroll to zoom, or inspect any GLB full-screen.</p>
+        </div>
+        <div class="controls">
+          <button id="toggle-rotate" class="active" type="button">Auto-rotate: On</button>
+          <button id="filter-all" class="active" type="button">All (6)</button>
+          <button id="filter-pets" type="button">Pets (4)</button>
+          <button id="filter-world" type="button">World (2)</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div id="grid" class="grid"></div>
+    </main>
+
+    <div id="inspector" class="inspector" role="dialog" aria-modal="true">
+      <div class="inspector-card">
+        <div class="inspector-head">
+          <div>
+            <strong id="inspector-title" style="color: var(--plum-deep); font-size: 16px;"></strong>
+            <span id="inspector-meta" class="subtitle" style="margin-left: 8px;"></span>
+          </div>
+          <button id="close-inspector" type="button">Close</button>
+        </div>
+        <div class="inspector-stage">
+          <model-viewer
+            id="inspector-viewer"
+            camera-controls
+            auto-rotate
+            shadow-intensity="0.8"
+            exposure="1.05"
+            touch-action="pan-y"></model-viewer>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const MODELS = [
+        {
+          id: 'cat',
+          group: 'pets',
+          title: 'Cat · Mochi',
+          file: './cat.glb',
+          size: '40.3 KB',
+          author: 'volkanongun',
+          url: 'https://sketchfab.com/3d-models/low-poly-cat-1e7143dfafd04ff4891efcb06949a0b4',
+        },
+        {
+          id: 'dog',
+          group: 'pets',
+          title: 'Dog Companion',
+          file: './dog.glb',
+          size: '65.4 KB',
+          author: 'Rodesqa',
+          url: 'https://sketchfab.com/3d-models/low-poly-dog-335f2250195c407bac91695fbdd193e1',
+        },
+        {
+          id: 'fox',
+          group: 'pets',
+          title: 'Fox Companion',
+          file: './fox.glb',
+          size: '116.8 KB',
+          author: 'Vlad Zaichyk',
+          url: 'https://sketchfab.com/3d-models/lowpoly-fox-01674a892f414c0681afdeb563cc8e13',
+        },
+        {
+          id: 'bunny',
+          group: 'pets',
+          title: 'Bunny Companion',
+          file: './bunny.glb',
+          size: '99.9 KB',
+          author: 'xmnepank',
+          url: 'https://sketchfab.com/3d-models/toy-bunny-cbf8df1679e44e76be99ca2276d124cf',
+        },
+        {
+          id: 'cottage',
+          group: 'world',
+          title: 'Bond Cottage',
+          file: './cottage.glb',
+          size: '3.3 MB',
+          author: 'kaya1',
+          url: 'https://sketchfab.com/3d-models/low-poly-cottages-f772f25a8b444b97940e482544c443a5',
+        },
+        {
+          id: 'tree',
+          group: 'world',
+          title: 'Relationship Tree',
+          file: './tree.glb',
+          size: '4.6 MB',
+          author: 'atrodler',
+          url: 'https://sketchfab.com/3d-models/maple-tree-4b27adcf92f644bdabf8ecc6c5bef399',
+        },
+      ];
+
+      let autoRotate = true;
+      let activeFilter = 'all';
+
+      const grid = document.getElementById('grid');
+      const inspector = document.getElementById('inspector');
+      const inspectorViewer = document.getElementById('inspector-viewer');
+      const inspectorTitle = document.getElementById('inspector-title');
+      const inspectorMeta = document.getElementById('inspector-meta');
+
+      function renderCards() {
+        grid.innerHTML = '';
+        const list = MODELS.filter((m) => activeFilter === 'all' || m.group === activeFilter);
+        for (const item of list) {
+          const card = document.createElement('article');
+          card.className = 'card';
+          card.innerHTML = `
+            <div class="viewer-box">
+              <model-viewer
+                src="${item.file}"
+                alt="${item.title}"
+                camera-controls
+                ${autoRotate ? 'auto-rotate' : ''}
+                shadow-intensity="0.7"
+                exposure="1.05"
+                touch-action="pan-y"
+                loading="eager"></model-viewer>
+            </div>
+            <div class="card-body">
+              <div class="card-top">
+                <h2 class="card-title">${item.title}</h2>
+                <span class="badge">${item.size}</span>
+              </div>
+              <p class="meta">
+                CC Attribution · ${item.author} ·
+                <a href="${item.url}" target="_blank" rel="noreferrer">Sketchfab page</a>
+              </p>
+              <div class="card-actions">
+                <button class="primary-btn" type="button" data-inspect="${item.id}">Inspect full view</button>
+              </div>
+            </div>
+          `;
+          grid.appendChild(card);
+        }
+
+        grid.querySelectorAll('[data-inspect]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const target = MODELS.find((m) => m.id === btn.dataset.inspect);
+            if (!target) return;
+            inspectorTitle.textContent = target.title;
+            inspectorMeta.textContent = `${target.size} · ${target.author}`;
+            inspectorViewer.setAttribute('src', target.file);
+            inspector.classList.add('open');
+          });
+        });
+      }
+
+      document.getElementById('toggle-rotate').addEventListener('click', (e) => {
+        autoRotate = !autoRotate;
+        e.target.textContent = autoRotate ? 'Auto-rotate: On' : 'Auto-rotate: Off';
+        e.target.classList.toggle('active', autoRotate);
+        document.querySelectorAll('#grid model-viewer').forEach((mv) => {
+          if (autoRotate) mv.setAttribute('auto-rotate', '');
+          else mv.removeAttribute('auto-rotate');
+        });
+      });
+
+      const filterButtons = [
+        ['filter-all', 'all'],
+        ['filter-pets', 'pets'],
+        ['filter-world', 'world'],
+      ];
+      for (const [id, key] of filterButtons) {
+        document.getElementById(id).addEventListener('click', () => {
+          activeFilter = key;
+          for (const [bid, bkey] of filterButtons) {
+            document.getElementById(bid).classList.toggle('active', bkey === activeFilter);
+          }
+          renderCards();
+        });
+      }
+
+      document.getElementById('close-inspector').addEventListener('click', () => {
+        inspector.classList.remove('open');
+      });
+      inspector.addEventListener('click', (e) => {
+        if (e.target === inspector) inspector.classList.remove('open');
+      });
+
+      renderCards();
+    </script>
+  </body>
+</html>

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { decodeBase64Bytes } from '@/lib/base64';
+import { subscribeSharedPostgresChannel } from '@/lib/realtime';
 import { useSupabaseClient } from '@/lib/supabase';
 import type { Tables } from '@/types/database.types';
 
@@ -36,16 +37,11 @@ export function useJournalEntries(coupleId?: string | null) {
   useEffect(() => {
     if (!coupleId || !userId) return;
 
-    const channel = supabase
-      .channel(`knot-journal-${coupleId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'journal_entries' }, () => {
+    return subscribeSharedPostgresChannel(supabase, `knot-journal-${coupleId}-${userId}`, (channel) =>
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'journal_entries' }, () => {
         void queryClient.invalidateQueries({ queryKey: ['journal-entries', coupleId, userId] });
-      })
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+      }),
+    );
   }, [coupleId, queryClient, supabase, userId]);
 
   const listQuery = useQuery<JournalEntryWithMedia[]>({

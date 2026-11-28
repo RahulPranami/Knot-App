@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BondWorldScene } from '@/components/BondWorldScene';
 import { KnotIcon, type KnotIconName } from '@/components/KnotIcon';
+import { KnotButton, KnotFeedbackBanner } from '@/components/KnotPrimitives';
 import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import { ProfileShell } from '@/features/auth/components/profile/ProfileShell';
 import { profileStyles } from '@/features/auth/components/profile/profileStyles';
@@ -14,6 +15,7 @@ import {
   useCoupleConnection,
 } from '@/features/couple/api/useCoupleConnection';
 import { evaluateBondGuidance, type PetMood, type TreeStage } from '@/lib/bondEngine';
+import { subscribeSharedPostgresChannel } from '@/lib/realtime';
 import { useSupabaseClient } from '@/lib/supabase';
 import { knotHitSlop, knotTheme } from '@/lib/theme';
 import type { TablesInsert } from '@/types/database.types';
@@ -55,15 +57,22 @@ export function BondWorldScreen() {
 
   useEffect(() => {
     if (!coupleId) return;
-    const channel = supabase
+    const releaseDbChannel = subscribeSharedPostgresChannel(
+      supabase,
+      `bond-world-db-${coupleId}`,
+      (channel) =>
+        channel
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'bond_onboarding' }, () => {
+            void queryClient.invalidateQueries({ queryKey: ['bond-full', coupleId] });
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'bond_worlds' }, () => {
+            void queryClient.invalidateQueries({ queryKey: ['daily-connection', coupleId] });
+            void queryClient.invalidateQueries({ queryKey: ['bond-full', coupleId] });
+          }),
+    );
+
+    const broadcastChannel = supabase
       .channel(`bond-world-${coupleId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bond_onboarding' }, () => {
-        void queryClient.invalidateQueries({ queryKey: ['bond-full', coupleId] });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bond_worlds' }, () => {
-        void queryClient.invalidateQueries({ queryKey: ['daily-connection', coupleId] });
-        void queryClient.invalidateQueries({ queryKey: ['bond-full', coupleId] });
-      })
       .on('broadcast', { event: 'pet-name-typing' }, ({ payload }) => {
         if (typeof payload?.name === 'string' && payload?.sender !== userId) {
           setLiveOnboardingName(payload.name);
@@ -71,11 +80,12 @@ export function BondWorldScreen() {
       })
       .subscribe();
 
-    typingChannelRef.current = channel;
+    typingChannelRef.current = broadcastChannel;
     return () => {
       typingChannelRef.current = null;
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-      void supabase.removeChannel(channel);
+      releaseDbChannel();
+      void supabase.removeChannel(broadcastChannel).catch(() => {});
     };
   }, [coupleId, queryClient, supabase, userId]);
 
@@ -316,7 +326,11 @@ export function BondWorldScreen() {
                   key={act.id}
                   hitSlop={knotHitSlop}
                   accessibilityRole="button"
-                  style={styles.actionChip}
+                  accessibilityLabel={`${act.label} ${petName}`}
+                  style={({ pressed }) => [
+                    styles.actionChip,
+                    pressed && { opacity: 0.8, transform: [{ scale: 0.96 }] },
+                  ]}
                   disabled={interactPet.isPending}
                   onPress={() => void interactPet.mutateAsync(act.id)}>
                   <KnotIcon name={act.icon} size={14} color={knotTheme.plumDeep} />
@@ -370,13 +384,13 @@ export function BondWorldScreen() {
                 You: {myConfirmed ? 'Confirmed' : 'Pending'} · {partnerName}:{' '}
                 {partnerConfirmed ? 'Confirmed' : 'Pending'}
               </Text>
-              <Pressable
-                style={profileStyles.primaryButton}
-                onPress={() => void updateOnboarding.mutateAsync({ confirm: true })}>
-                <Text style={profileStyles.primaryButtonText}>
-                  {myConfirmed ? 'Confirmed — waiting on partner' : 'Confirm companion & name'}
-                </Text>
-              </Pressable>
+              <KnotButton
+                label={myConfirmed ? 'Confirmed — waiting on partner' : 'Confirm companion & name'}
+                icon="check"
+                variant="primary"
+                loading={updateOnboarding.isPending}
+                onPress={() => void updateOnboarding.mutateAsync({ confirm: true })}
+              />
             </View>
           ) : null}
 
@@ -400,15 +414,19 @@ export function BondWorldScreen() {
             <Text style={profileStyles.sectionTitle}>Rename {petName}</Text>
             <TextInput
               style={profileStyles.input}
+              accessibilityLabel="New companion name"
               placeholder="New companion name"
               placeholderTextColor={knotTheme.textMuted}
               value={petNameDraft}
               onChangeText={setPetNameDraft}
             />
-            <Pressable style={profileStyles.secondaryButton} onPress={() => void renamePet.mutateAsync()}>
-              <Text style={profileStyles.secondaryButtonText}>Update pet name</Text>
-            </Pressable>
-            {feedback ? <Text style={profileStyles.statusText}>{feedback}</Text> : null}
+            <KnotButton
+              label="Update pet name"
+              variant="secondary"
+              loading={renamePet.isPending}
+              onPress={() => void renamePet.mutateAsync()}
+            />
+            {feedback ? <KnotFeedbackBanner tone="info" message={feedback} /> : null}
           </View>
         </>
       )}

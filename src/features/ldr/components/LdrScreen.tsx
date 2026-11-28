@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { KnotButton, KnotFeedbackBanner } from '@/components/KnotPrimitives';
 import { ProfileShell } from '@/features/auth/components/profile/ProfileShell';
 import { profileStyles } from '@/features/auth/components/profile/profileStyles';
 import {
@@ -192,55 +193,68 @@ export function LdrScreen() {
             <Text style={styles.clockTime}>{formatZoneClock(activeZoneB, previewTime)}</Text>
           </View>
         </View>
-        <Text style={isGoodCallWindow ? profileStyles.statusText : profileStyles.mutedText}>
-          {isGoodCallWindow
-            ? 'Best Call Window right now (both within 07:00–23:00)'
-            : 'Quiet hours in one timezone — send a voice note or scheduled love note.'}
-        </Text>
+        <KnotFeedbackBanner
+          tone={isGoodCallWindow ? 'success' : 'info'}
+          message={
+            isGoodCallWindow
+              ? 'Best Call Window right now (both within 07:00–23:00)'
+              : 'Quiet hours in one timezone — send a voice note or scheduled love note.'
+          }
+        />
       </View>
 
       <View style={profileStyles.card}>
         <Text style={profileStyles.sectionTitle}>Update LDR config</Text>
+        <Text style={profileStyles.sectionLabel}>Next meetup date (YYYY-MM-DD)</Text>
         <TextInput
           style={profileStyles.input}
-          placeholder="Next meetup date (YYYY-MM-DD)"
+          accessibilityLabel="Next meetup date"
+          placeholder="YYYY-MM-DD"
           placeholderTextColor={knotTheme.textMuted}
           value={meetupInputValue}
           onChangeText={setMeetupDate}
         />
+        <Text style={profileStyles.sectionLabel}>Distance in km (optional)</Text>
         <TextInput
           style={profileStyles.input}
           keyboardType="numeric"
-          placeholder="Distance in km (optional, e.g., 12400)"
+          accessibilityLabel="Distance in kilometers"
+          placeholder="e.g., 12400"
           placeholderTextColor={knotTheme.textMuted}
           value={distanceInputValue}
           onChangeText={setDistanceKm}
         />
+        <Text style={profileStyles.sectionLabel}>Your IANA timezone</Text>
         <TextInput
           style={profileStyles.input}
-          placeholder="Your IANA timezone (e.g., Asia/Kolkata)"
+          accessibilityLabel="Your IANA timezone"
+          placeholder="e.g., Asia/Kolkata"
           placeholderTextColor={knotTheme.textMuted}
           value={zoneAInputValue}
           onChangeText={setZoneA}
         />
+        <Text style={profileStyles.sectionLabel}>Partner timezone</Text>
         <TextInput
           style={profileStyles.input}
-          placeholder="Partner timezone (e.g., America/New_York)"
+          accessibilityLabel="Partner IANA timezone"
+          placeholder="e.g., America/New_York"
           placeholderTextColor={knotTheme.textMuted}
           value={zoneBInputValue}
           onChangeText={setZoneB}
         />
-        {error ? <Text style={profileStyles.errorText}>{error}</Text> : null}
-        {savedNotice ? <Text style={profileStyles.statusText}>{savedNotice}</Text> : null}
-        <Pressable
-          style={profileStyles.primaryButton}
+        {error ? <KnotFeedbackBanner tone="error" message={error} /> : null}
+        {savedNotice ? <KnotFeedbackBanner tone="success" message={savedNotice} /> : null}
+        <KnotButton
+          label={saveConfig.isPending ? 'Saving...' : 'Save LDR settings'}
+          icon="check"
+          variant="primary"
+          loading={saveConfig.isPending}
           onPress={() =>
             void saveConfig
               .mutateAsync()
               .catch((err) => setError(formatSupabaseError(err, 'Failed')))
-          }>
-          <Text style={profileStyles.primaryButtonText}>Save LDR settings</Text>
-        </Pressable>
+          }
+        />
       </View>
     </ProfileShell>
   );

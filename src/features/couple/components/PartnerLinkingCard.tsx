@@ -13,9 +13,10 @@ import {
 } from 'react-native';
 
 import { KnotIcon } from '@/components/KnotIcon';
+import { KnotButton, KnotFeedbackBanner } from '@/components/KnotPrimitives';
 import { QrCodeSvg } from '@/components/QrCodeSvg';
 import { UserAvatar } from '@/features/auth/components/UserAvatar';
-import { knotHitSlop, knotTabularNumbers, knotTheme } from '@/lib/theme';
+import { knotShadow, knotTabularNumbers, knotTheme } from '@/lib/theme';
 import {
   formatSupabaseError,
   useCoupleConnection,
@@ -206,33 +207,30 @@ export function PartnerLinkingCard({ initialCode }: PartnerLinkingCardProps) {
           <Text style={styles.linkHint}>Deep link: knot://link?code={activeCode}</Text>
 
           <View style={styles.buttonRow}>
-            <Pressable
-              style={[styles.primaryButton, styles.flexButton]}
-              onPress={() => handleShareInvite(activeCode)}>
-              <Text style={styles.primaryButtonText}>Share invite</Text>
-            </Pressable>
-            <Pressable
-              style={[
-                styles.secondaryButton,
-                createInvite.isPending && styles.disabledButton,
-              ]}
-              disabled={createInvite.isPending}
-              onPress={handleGenerateInvite}>
-              <Text style={styles.secondaryButtonText}>
-                {createInvite.isPending ? '...' : 'New code'}
-              </Text>
-            </Pressable>
+            <KnotButton
+              label="Share invite"
+              icon="send"
+              variant="primary"
+              style={styles.flexButton}
+              onPress={() => handleShareInvite(activeCode)}
+            />
+            <KnotButton
+              label={createInvite.isPending ? '...' : 'New code'}
+              icon="refresh"
+              variant="secondary"
+              loading={createInvite.isPending}
+              onPress={handleGenerateInvite}
+            />
           </View>
         </View>
       ) : (
-        <Pressable
-          style={[styles.primaryButton, createInvite.isPending && styles.disabledButton]}
-          disabled={createInvite.isPending}
-          onPress={handleGenerateInvite}>
-          <Text style={styles.primaryButtonText}>
-            {createInvite.isPending ? 'Generating...' : 'Generate 6-char invite code'}
-          </Text>
-        </Pressable>
+        <KnotButton
+          label={createInvite.isPending ? 'Generating...' : 'Generate 6-char invite code'}
+          icon="sparkles"
+          variant="primary"
+          loading={createInvite.isPending}
+          onPress={handleGenerateInvite}
+        />
       )}
 
       <View style={styles.divider} />
@@ -244,6 +242,7 @@ export function PartnerLinkingCard({ initialCode }: PartnerLinkingCardProps) {
           autoCapitalize="characters"
           autoCorrect={false}
           maxLength={6}
+          accessibilityLabel="Partner 6-character invite code"
           placeholder="ABC123"
           placeholderTextColor={knotTheme.textMuted}
           value={codeInput}
@@ -251,20 +250,19 @@ export function PartnerLinkingCard({ initialCode }: PartnerLinkingCardProps) {
             setCodeInput(value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))
           }
         />
-        <Pressable
-          style={[
-            styles.coralButton,
-            (redeemInvite.isPending || codeInput.length !== 6) && styles.disabledButton,
-          ]}
-          disabled={redeemInvite.isPending || codeInput.length !== 6}
-          onPress={handleRedeemInvite}>
-          <Text style={styles.coralButtonText}>
-            {redeemInvite.isPending ? 'Linking...' : 'Connect'}
-          </Text>
-        </Pressable>
+        <KnotButton
+          label={redeemInvite.isPending ? 'Linking...' : 'Connect'}
+          variant="accent"
+          loading={redeemInvite.isPending}
+          disabled={codeInput.length !== 6}
+          onPress={handleRedeemInvite}
+        />
       </View>
 
-      <Pressable style={styles.scanQrButton} onPress={() => void handleOpenScanner()}>
+      <Pressable
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.scanQrButton, pressed && { opacity: 0.82 }]}
+        onPress={() => void handleOpenScanner()}>
         <KnotIcon name="qr" size={16} color={knotTheme.plumDeep} />
         <Text style={styles.scanQrText}>Scan partner&apos;s QR code</Text>
       </Pressable>
@@ -279,7 +277,10 @@ export function PartnerLinkingCard({ initialCode }: PartnerLinkingCardProps) {
           />
           <View style={styles.scannerOverlay}>
             <Text style={styles.scannerTitle}>Scan partner&apos;s Knot QR</Text>
-            <Pressable style={styles.scannerCancel} onPress={() => setScannerOpen(false)}>
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.scannerCancel, pressed && { opacity: 0.75 }]}
+              onPress={() => setScannerOpen(false)}>
               <Text style={styles.scannerCancelText}>Cancel</Text>
             </Pressable>
           </View>
@@ -287,19 +288,15 @@ export function PartnerLinkingCard({ initialCode }: PartnerLinkingCardProps) {
       </Modal>
 
       {displayedError ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{displayedError}</Text>
-          <Pressable
-            hitSlop={knotHitSlop}
-            accessibilityRole="button"
-            style={styles.retryChip}
-            onPress={() => void refetch()}>
-            <Text style={styles.retryChipText}>Retry</Text>
-          </Pressable>
-        </View>
+        <KnotFeedbackBanner
+          tone="error"
+          message={displayedError}
+          actionLabel="Retry"
+          onAction={() => void refetch()}
+        />
       ) : null}
 
-      {statusMessage ? <Text style={styles.statusText}>{statusMessage}</Text> : null}
+      {statusMessage ? <KnotFeedbackBanner tone="success" message={statusMessage} /> : null}
     </View>
   );
 }
@@ -307,11 +304,12 @@ export function PartnerLinkingCard({ initialCode }: PartnerLinkingCardProps) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: knotTheme.surface,
-    borderRadius: 18,
+    borderRadius: 20,
     padding: 18,
     borderWidth: 1,
     borderColor: knotTheme.border,
     gap: 12,
+    ...knotShadow.card,
   },
   headerRow: {
     flexDirection: 'row',

@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppTabHeader } from '@/components/AppTabHeader';
 import { KnotBottomSheet } from '@/components/KnotBottomSheet';
 import { KnotIcon, type KnotIconName } from '@/components/KnotIcon';
+import { KnotButton, KnotEmptyState, KnotFeedbackBanner } from '@/components/KnotPrimitives';
 import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import { BiometricVaultGate } from '@/features/auth/components/BiometricVaultGate';
 import {
@@ -323,8 +324,14 @@ export function JournalScreen() {
             </Pressable>
           </View>
 
-          <Pressable style={styles.newButton} onPress={() => setIsComposeOpen(true)}>
-            <Text style={styles.newButtonText}>+ New</Text>
+          <Pressable
+            hitSlop={knotHitSlop}
+            accessibilityRole="button"
+            accessibilityLabel="Write new journal entry"
+            style={({ pressed }) => [styles.newButton, pressed && { opacity: 0.88, transform: [{ scale: 0.97 }] }]}
+            onPress={() => setIsComposeOpen(true)}>
+            <KnotIcon name="plus" size={15} color={knotTheme.surface} />
+            <Text style={styles.newButtonText}>New</Text>
           </Pressable>
         </View>
 
@@ -470,16 +477,20 @@ export function JournalScreen() {
             {listQuery.isLoading ? (
               <KnotSkeletonCard lines={3} />
             ) : entries.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyTitle}>
-                  {mode === 'private' ? 'No private entries yet' : 'No shared entries yet'}
-                </Text>
-                <Text style={styles.mutedText}>
-                  {mode === 'private'
+              <KnotEmptyState
+                icon={mode === 'private' ? 'lock' : 'heart'}
+                title={mode === 'private' ? 'No private entries yet' : 'No shared entries yet'}
+                description={
+                  mode === 'private'
                     ? 'Private notes stay invisible to your partner (enforced by Postgres RLS).'
-                    : `Publish a note whenever you want ${partnerName} to read it.`}
-                </Text>
-              </View>
+                    : `Publish a note whenever you want ${partnerName} to read it.`
+                }
+                actionLabel="Write an entry"
+                onAction={() => {
+                  setIsPrivate(mode === 'private');
+                  setIsComposeOpen(true);
+                }}
+              />
             ) : (
               entries.map((entry) => {
                 const isMine = entry.author_id === userId;
@@ -550,9 +561,11 @@ export function JournalScreen() {
         title="New journal entry"
         onDismiss={() => setIsComposeOpen(false)}>
         <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
+          <Text style={styles.label}>Title (optional)</Text>
           <TextInput
             style={styles.input}
-            placeholder="Title (optional)"
+            accessibilityLabel="Entry title"
+            placeholder="Give this moment a title"
             placeholderTextColor={knotTheme.textMuted}
             value={title}
             onChangeText={setTitle}
@@ -565,7 +578,14 @@ export function JournalScreen() {
               return (
                 <Pressable
                   key={mood}
-                  style={[styles.moodChip, active && styles.moodChipActive]}
+                  hitSlop={knotHitSlop}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={({ pressed }) => [
+                    styles.moodChip,
+                    active && styles.moodChipActive,
+                    pressed && { opacity: 0.85 },
+                  ]}
                   onPress={() => setSelectedMood(mood)}>
                   <Text style={[styles.moodChipText, active && styles.moodChipTextActive]}>
                     {mood}
@@ -575,17 +595,22 @@ export function JournalScreen() {
             })}
           </View>
 
+          <Text style={styles.label}>Reflection</Text>
           <TextInput
             style={styles.textarea}
             multiline
             numberOfLines={5}
+            accessibilityLabel="Journal entry body"
             placeholder="Write what is on your mind..."
             placeholderTextColor={knotTheme.textMuted}
             value={body}
             onChangeText={setBody}
           />
 
-          <Pressable style={styles.chipButton} onPress={() => void pickEntryPhotos()}>
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.chipButton, pressed && { opacity: 0.82 }]}
+            onPress={() => void pickEntryPhotos()}>
             <View style={styles.segmentInner}>
               <KnotIcon name="camera" size={14} color={knotTheme.plumDeep} />
               <Text style={styles.chipText}>
@@ -610,16 +635,15 @@ export function JournalScreen() {
             />
           </View>
 
-          {composeError ? <Text style={styles.errorText}>{composeError}</Text> : null}
+          {composeError ? <KnotFeedbackBanner tone="error" message={composeError} /> : null}
 
-          <Pressable
-            style={[styles.primaryButton, createEntry.isPending && styles.disabledButton]}
-            disabled={createEntry.isPending}
-            onPress={handleCreate}>
-            <Text style={styles.primaryButtonText}>
-              {createEntry.isPending ? 'Saving...' : isPrivate ? 'Save privately' : 'Publish to shared'}
-            </Text>
-          </Pressable>
+          <KnotButton
+            label={createEntry.isPending ? 'Saving...' : isPrivate ? 'Save privately' : 'Publish to shared'}
+            icon={isPrivate ? 'lock' : 'heart'}
+            variant="primary"
+            loading={createEntry.isPending}
+            onPress={handleCreate}
+          />
         </ScrollView>
       </KnotBottomSheet>
 
@@ -769,10 +793,15 @@ const styles = StyleSheet.create({
     color: knotTheme.surface,
   },
   newButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    minHeight: 44,
     backgroundColor: knotTheme.coralButton,
     borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   newButtonText: {
     color: knotTheme.surface,

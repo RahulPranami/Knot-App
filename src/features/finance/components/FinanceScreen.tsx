@@ -14,6 +14,7 @@ import {
 
 import { KnotBottomSheet } from '@/components/KnotBottomSheet';
 import { KnotIcon, type KnotIconName } from '@/components/KnotIcon';
+import { KnotButton, KnotEmptyState, KnotFeedbackBanner } from '@/components/KnotPrimitives';
 import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import { ProfileShell } from '@/features/auth/components/profile/ProfileShell';
 import { profileStyles } from '@/features/auth/components/profile/profileStyles';
@@ -318,39 +319,49 @@ export function FinanceScreen() {
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <Pressable
                   hitSlop={knotHitSlop}
-                  style={profileStyles.chipButton}
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous month"
+                  style={({ pressed }) => [profileStyles.chipButton, pressed && { opacity: 0.75 }]}
                   onPress={() => setSelectedMonth((prev) => shiftMonth(prev, -1))}>
-                  <Text style={profileStyles.chipButtonText}>‹</Text>
+                  <KnotIcon name="chevron-left" size={16} color={knotTheme.plumDeep} />
                 </Pressable>
                 <Pressable
                   hitSlop={knotHitSlop}
-                  style={profileStyles.chipButton}
+                  accessibilityRole="button"
+                  accessibilityLabel="Next month"
+                  style={({ pressed }) => [profileStyles.chipButton, pressed && { opacity: 0.75 }]}
                   onPress={() => setSelectedMonth((prev) => shiftMonth(prev, 1))}>
-                  <Text style={profileStyles.chipButtonText}>›</Text>
+                  <KnotIcon name="chevron-right" size={16} color={knotTheme.plumDeep} />
                 </Pressable>
               </View>
             </View>
             <Text style={styles.totalAmount}>
               {currency} {monthTotalSpent.toFixed(0)}
             </Text>
-            <Text style={profileStyles.mutedText}>
-              {myNetBalance > 0.5
-                ? `${partnerName} owes you ${currency} ${myNetBalance.toFixed(0)}`
-                : myNetBalance < -0.5
-                  ? `You owe ${partnerName} ${currency} ${Math.abs(myNetBalance).toFixed(0)}`
-                  : 'Settled up'}
-            </Text>
+            <View style={styles.balancePill}>
+              <Text style={styles.balancePillText}>
+                {myNetBalance > 0.5
+                  ? `${partnerName} owes you ${currency} ${myNetBalance.toFixed(0)}`
+                  : myNetBalance < -0.5
+                    ? `You owe ${partnerName} ${currency} ${Math.abs(myNetBalance).toFixed(0)}`
+                    : 'Settled up'}
+              </Text>
+            </View>
             <View style={profileStyles.inlineActions}>
-              <Pressable style={[profileStyles.primaryButton, { flex: 1 }]} onPress={() => setIsExpenseOpen(true)}>
-                <Text style={profileStyles.primaryButtonText}>+ Quick log expense</Text>
-              </Pressable>
+              <KnotButton
+                label="Quick log expense"
+                icon="plus"
+                variant="primary"
+                style={{ flex: 1 }}
+                onPress={() => setIsExpenseOpen(true)}
+              />
               {myNetBalance < -0.5 ? (
-                <Pressable
-                  style={profileStyles.secondaryButton}
-                  disabled={settleBalance.isPending}
-                  onPress={() => void settleBalance.mutateAsync(Math.round(Math.abs(myNetBalance)))}>
-                  <Text style={profileStyles.secondaryButtonText}>Settle up</Text>
-                </Pressable>
+                <KnotButton
+                  label="Settle up"
+                  variant="secondary"
+                  loading={settleBalance.isPending}
+                  onPress={() => void settleBalance.mutateAsync(Math.round(Math.abs(myNetBalance)))}
+                />
               ) : null}
             </View>
           </View>
@@ -404,7 +415,13 @@ export function FinanceScreen() {
           <View style={profileStyles.card}>
             <Text style={profileStyles.sectionTitle}>Expenses in {selectedMonth}</Text>
             {monthExpenses.length === 0 ? (
-              <Text style={profileStyles.mutedText}>No expenses logged for this month yet.</Text>
+              <KnotEmptyState
+                icon="wallet"
+                title="No expenses this month"
+                description="Log a shared expense in under 10 seconds to track splits cleanly."
+                actionLabel="Log expense"
+                onAction={() => setIsExpenseOpen(true)}
+              />
             ) : (
               monthExpenses.slice(0, 15).map((exp) => {
                 const receiptUrl = exp.receipt_path ? receiptUrls.get(exp.receipt_path) : null;
@@ -535,23 +552,29 @@ export function FinanceScreen() {
         title="Log expense"
         onDismiss={() => setIsExpenseOpen(false)}>
         <ScrollView contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
+          <Text style={profileStyles.sectionLabel}>Amount ({currency})</Text>
           <TextInput
             style={profileStyles.input}
             keyboardType="numeric"
-            placeholder={`Amount (${currency})`}
+            accessibilityLabel={`Amount in ${currency}`}
+            placeholder="0"
             placeholderTextColor={knotTheme.textMuted}
             value={amountText}
             onChangeText={setAmountText}
           />
+          <Text style={profileStyles.sectionLabel}>Description</Text>
           <TextInput
             style={profileStyles.input}
+            accessibilityLabel="Expense description"
             placeholder="What was this for?"
             placeholderTextColor={knotTheme.textMuted}
             value={title}
             onChangeText={setTitle}
           />
+          <Text style={profileStyles.sectionLabel}>Date (YYYY-MM-DD)</Text>
           <TextInput
             style={profileStyles.input}
+            accessibilityLabel="Expense date"
             placeholder="YYYY-MM-DD"
             placeholderTextColor={knotTheme.textMuted}
             value={expenseDate}
@@ -647,18 +670,17 @@ export function FinanceScreen() {
             />
           ) : null}
 
-          {formError ? <Text style={profileStyles.errorText}>{formError}</Text> : null}
+          {formError ? <KnotFeedbackBanner tone="error" message={formError} /> : null}
 
-          <Pressable
-            style={profileStyles.primaryButton}
-            disabled={addExpense.isPending}
+          <KnotButton
+            label={addExpense.isPending ? 'Saving...' : 'Save expense'}
+            icon="check"
+            variant="primary"
+            loading={addExpense.isPending}
             onPress={() =>
               void addExpense.mutateAsync().catch((err) => setFormError(formatSupabaseError(err, 'Failed')))
-            }>
-            <Text style={profileStyles.primaryButtonText}>
-              {addExpense.isPending ? 'Saving...' : 'Save expense'}
-            </Text>
-          </Pressable>
+            }
+          />
         </ScrollView>
       </KnotBottomSheet>
     </ProfileShell>
@@ -668,9 +690,23 @@ export function FinanceScreen() {
 const styles = StyleSheet.create({
   totalAmount: {
     ...knotTabularNumbers,
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: '800',
     color: knotTheme.plumDeep,
+  },
+  balancePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: knotTheme.coralTint,
+    borderWidth: 1,
+    borderColor: knotTheme.coralSoftBorder,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  balancePillText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: knotTheme.coralInk,
   },
   itemTitle: {
     fontSize: 15,

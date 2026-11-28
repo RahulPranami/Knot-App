@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppTabHeader } from '@/components/AppTabHeader';
 import { BondWorldScene } from '@/components/BondWorldScene';
 import { KnotIcon, type KnotIconName } from '@/components/KnotIcon';
+import { KnotButton, KnotFeedbackBanner } from '@/components/KnotPrimitives';
 import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import {
   formatSupabaseError,
@@ -31,7 +31,7 @@ import { evaluateCycleState } from '@/lib/cycleEngine';
 import { syncAndroidWidget } from '@/lib/knotWidget';
 import { scheduleDailyEveningReminder } from '@/lib/notifications';
 import { useSupabaseClient } from '@/lib/supabase';
-import { knotHitSlop, knotTabularNumbers, knotTheme } from '@/lib/theme';
+import { knotHitSlop, knotRadius, knotShadow, knotTabularNumbers, knotTheme } from '@/lib/theme';
 import { useDailyConnection } from '../api/useDailyConnection';
 
 const REACTIONS: { id: string; icon: KnotIconName; label: string }[] = [
@@ -41,8 +41,22 @@ const REACTIONS: { id: string; icon: KnotIconName; label: string }[] = [
   { id: 'sparkles', icon: 'sparkles', label: 'Spark' },
 ];
 
+const QUICK_RITUALS: { id: string; label: string; icon: KnotIconName; href: Href; tint: string }[] = [
+  { id: 'note', label: 'Love Note', icon: 'heart', href: '/modules/spark', tint: '#FFE4E8' },
+  { id: 'journal', label: 'Journal', icon: 'book', href: '/(tabs)/journal', tint: '#F5E6EE' },
+  { id: 'date', label: 'Date Plan', icon: 'calendar', href: '/(tabs)/calendar', tint: '#FCE7F3' },
+  { id: 'expense', label: 'Expense', icon: 'wallet', href: '/modules/finance', tint: '#FDF2F8' },
+];
+
+function getTimeGreeting(): string {
+  const hr = new Date().getHours();
+  if (hr < 12) return 'Good morning';
+  if (hr < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 /**
- * Home tab: deterministic Bond World status + Streak + Daily Question locked reveal.
+ * Home tab: Warm greeting, Living Bond World hero, quick rituals, cycle card, and Daily Question locked reveal.
  */
 export function HomeDashboardScreen() {
   const router = useRouter();
@@ -147,8 +161,9 @@ export function HomeDashboardScreen() {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'left']}>
         <AppTabHeader title="Knot" subtitle="Home" />
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={knotTheme.plum} />
+        <View style={styles.scrollContent}>
+          <KnotSkeletonCard lines={4} height={180} />
+          <KnotSkeletonCard lines={3} />
         </View>
       </SafeAreaView>
     );
@@ -183,9 +198,16 @@ export function HomeDashboardScreen() {
     }
   };
 
+  const statusPillText =
+    myAnswer && partnerAnswer
+      ? 'Unlocked'
+      : myAnswer
+        ? `Waiting on ${partnerName}`
+        : 'Your turn';
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'left']}>
-      <AppTabHeader title="Knot" subtitle={`With ${partnerName}`} />
+      <AppTabHeader title="Knot" subtitle={`${getTimeGreeting()} · With ${partnerName}`} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -196,21 +218,22 @@ export function HomeDashboardScreen() {
           accessibilityLabel={`Open Bond World. ${guidance.moodLabel}. ${guidance.houseLabel}.`}
           style={({ pressed }) => [
             styles.bondCard,
+            knotShadow.hero,
             pressed && styles.pressedCard,
           ]}
           onPress={() => router.push('/modules/bond')}>
           <View style={styles.bondHeader}>
             <View style={styles.bondMeta}>
+              <Text style={styles.bondEyebrow}>{treeLabel}</Text>
               <Text style={styles.bondTitle}>{guidance.moodLabel}</Text>
-              <Text style={styles.bondSubtitle}>
-                {guidance.houseLabel} · Tap for Bond World
-              </Text>
+              <Text style={styles.bondSubtitle}>{guidance.houseLabel}</Text>
             </View>
             <View style={styles.streakPill}>
               <KnotIcon name="flame" size={14} color={knotTheme.coralInk} filled />
-              <Text style={styles.streakText}>{streakCount}</Text>
+              <Text style={styles.streakText}>{streakCount}d</Text>
             </View>
           </View>
+
           <View style={styles.sceneWrap}>
             <BondWorldScene
               houseState={guidance.houseState}
@@ -219,16 +242,45 @@ export function HomeDashboardScreen() {
               petMood={petMood}
               isLdr={Boolean(coupleState?.couple?.is_long_distance)}
               width={296}
-              height={144}
+              height={150}
             />
           </View>
-          <Text style={styles.guidanceText}>{guidance.suggestion}</Text>
+
+          <View style={styles.guidanceBox}>
+            <Text style={styles.guidanceText}>{guidance.suggestion}</Text>
+            <View style={styles.enterWorldRow}>
+              <Text style={styles.enterWorldText}>Enter Bond World</Text>
+              <KnotIcon name="chevron-right" size={15} color={knotTheme.plum} />
+            </View>
+          </View>
         </Pressable>
+
+        <View style={styles.ritualsRow}>
+          {QUICK_RITUALS.map((item) => (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${item.label}`}
+              style={({ pressed }) => [
+                styles.ritualPill,
+                knotShadow.card,
+                pressed && styles.pressedCard,
+              ]}
+              onPress={() => router.push(item.href)}>
+              <View style={[styles.ritualIconBox, { backgroundColor: item.tint }]}>
+                <KnotIcon name={item.icon} size={17} color={knotTheme.plumDeep} />
+              </View>
+              <Text style={styles.ritualLabel} numberOfLines={1}>
+                {item.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
 
         {partnerCycleQuery.data ? (
           <Pressable
             accessibilityRole="button"
-            style={({ pressed }) => [styles.card, pressed && styles.pressedCard]}
+            style={({ pressed }) => [styles.card, knotShadow.card, pressed && styles.pressedCard]}
             onPress={() => router.push('/modules/cycle')}>
             <View style={styles.questionHeader}>
               <Text style={styles.sectionTitle}>{partnerName}&apos;s cycle rhythm</Text>
@@ -238,25 +290,34 @@ export function HomeDashboardScreen() {
           </Pressable>
         ) : null}
 
-        <View style={styles.card}>
+        <View style={[styles.card, knotShadow.card]}>
           <View style={styles.questionHeader}>
-            <Text style={styles.sectionTitle}>Today&apos;s question</Text>
-            {bundle?.question ? (
-              <Text style={styles.categoryPill}>
-                {bundle.question.category} · {bundle.question.difficulty}
-              </Text>
-            ) : null}
+            <View style={styles.titleWithIcon}>
+              <KnotIcon name="sparkles" size={16} color={knotTheme.coralInk} />
+              <Text style={styles.sectionTitle}>Today&apos;s question</Text>
+            </View>
+            <View style={styles.badgeGroup}>
+              {bundle?.question ? (
+                <Text style={styles.categoryPill}>
+                  {bundle.question.category}
+                </Text>
+              ) : null}
+              <Text style={styles.statusPill}>{statusPillText}</Text>
+            </View>
           </View>
 
           {todayQuery.isLoading ? (
             <KnotSkeletonCard lines={3} />
           ) : todayQuery.error ? (
-            <Text style={styles.errorText}>
-              {formatSupabaseError(todayQuery.error, 'Could not load today’s question.')}
-            </Text>
+            <KnotFeedbackBanner
+              tone="error"
+              message={formatSupabaseError(todayQuery.error, 'Could not load today’s question.')}
+            />
           ) : bundle?.question ? (
             <>
-              <Text style={styles.questionPrompt}>{bundle.question.text}</Text>
+              <View style={styles.promptWrap}>
+                <Text style={styles.questionPrompt}>{bundle.question.text}</Text>
+              </View>
 
               {myAnswer ? (
                 <View style={styles.answersWrap}>
@@ -280,7 +341,7 @@ export function HomeDashboardScreen() {
                               hitSlop={knotHitSlop}
                               accessibilityRole="button"
                               accessibilityState={{ selected }}
-                              accessibilityLabel={item.label}
+                              accessibilityLabel={`React with ${item.label}`}
                               style={({ pressed }) => [
                                 styles.reactionChip,
                                 selected && styles.reactionChipSelected,
@@ -294,10 +355,17 @@ export function HomeDashboardScreen() {
                               }>
                               <KnotIcon
                                 name={item.icon}
-                                size={16}
+                                size={15}
                                 color={selected ? knotTheme.coralInk : knotTheme.plum}
                                 filled={selected}
                               />
+                              <Text
+                                style={[
+                                  styles.reactionLabel,
+                                  selected && styles.reactionLabelSelected,
+                                ]}>
+                                {item.label}
+                              </Text>
                             </Pressable>
                           );
                         })}
@@ -305,7 +373,10 @@ export function HomeDashboardScreen() {
                     </Animated.View>
                   ) : (
                     <View style={styles.lockedBox}>
-                      <Text style={styles.lockedTitle}>Partner answer locked</Text>
+                      <View style={styles.lockedTitleRow}>
+                        <KnotIcon name="lock" size={15} color={knotTheme.plumDeep} />
+                        <Text style={styles.lockedTitle}>Partner answer locked</Text>
+                      </View>
                       <Text style={styles.lockedSubtitle}>
                         {partnerName}&apos;s answer unlocks automatically the moment they submit.
                       </Text>
@@ -314,27 +385,28 @@ export function HomeDashboardScreen() {
                 </View>
               ) : (
                 <View style={styles.formWrap}>
+                  <Text style={styles.inputLabel}>Your honest answer</Text>
                   <TextInput
                     style={styles.textarea}
                     multiline
                     numberOfLines={4}
-                    placeholder="Write your honest answer... (hidden until both answer)"
+                    accessibilityLabel="Your answer to today's question"
+                    placeholder="Write your thoughts... (hidden until both answer)"
                     placeholderTextColor={knotTheme.textMuted}
                     value={answerDraft}
-                    onChangeText={setAnswerDraft}
+                    onChangeText={(val) => {
+                      setAnswerDraft(val);
+                      if (formError) setFormError(null);
+                    }}
                   />
-                  {formError ? <Text style={styles.errorText}>{formError}</Text> : null}
-                  <Pressable
-                    style={[
-                      styles.primaryButton,
-                      submitAnswer.isPending && styles.disabledButton,
-                    ]}
-                    disabled={submitAnswer.isPending}
-                    onPress={handleSubmit}>
-                    <Text style={styles.primaryButtonText}>
-                      {submitAnswer.isPending ? 'Submitting...' : 'Submit & lock in'}
-                    </Text>
-                  </Pressable>
+                  {formError ? <KnotFeedbackBanner tone="error" message={formError} /> : null}
+                  <KnotButton
+                    label={submitAnswer.isPending ? 'Submitting...' : 'Submit & lock in'}
+                    icon="lock"
+                    variant="primary"
+                    loading={submitAnswer.isPending}
+                    onPress={handleSubmit}
+                  />
                 </View>
               )}
             </>
@@ -350,18 +422,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: knotTheme.background,
   },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   scrollContent: {
     padding: 20,
+    paddingBottom: 28,
     gap: 16,
   },
   bondCard: {
     backgroundColor: knotTheme.surface,
-    borderRadius: 20,
+    borderRadius: knotRadius.xxl,
     padding: 18,
     borderWidth: 1,
     borderColor: knotTheme.border,
@@ -369,20 +437,27 @@ const styles = StyleSheet.create({
   },
   bondHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 12,
   },
   bondMeta: {
     flex: 1,
     gap: 2,
   },
-  bondTitle: {
-    fontSize: 16,
+  bondEyebrow: {
+    fontSize: 11,
     fontWeight: '700',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: knotTheme.coralInk,
+  },
+  bondTitle: {
+    fontSize: 18,
+    fontWeight: '800',
     color: knotTheme.plumDeep,
   },
   bondSubtitle: {
-    fontSize: 12,
+    fontSize: 13,
     color: knotTheme.textSecondary,
   },
   streakPill: {
@@ -390,37 +465,85 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     backgroundColor: knotTheme.coralTint,
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: 999,
+    borderRadius: knotRadius.pill,
     borderWidth: 1,
-    borderColor: knotTheme.border,
+    borderColor: knotTheme.coralSoftBorder,
   },
   sceneWrap: {
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: 18,
+    overflow: 'hidden',
   },
   streakText: {
     ...knotTabularNumbers,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
     color: knotTheme.coralInk,
   },
   pressedCard: {
     opacity: 0.94,
     transform: [{ scale: 0.985 }],
   },
+  guidanceBox: {
+    backgroundColor: knotTheme.surfaceMuted,
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: knotTheme.border,
+    gap: 6,
+  },
   guidanceText: {
     fontSize: 13,
     lineHeight: 19,
     color: knotTheme.textSecondary,
-    backgroundColor: knotTheme.surfaceMuted,
-    borderRadius: 12,
-    padding: 12,
+  },
+  enterWorldRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 2,
+  },
+  enterWorldText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: knotTheme.plum,
+  },
+  ritualsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  ritualPill: {
+    flex: 1,
+    minHeight: 74,
+    backgroundColor: knotTheme.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: knotTheme.border,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  ritualIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ritualLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: knotTheme.plumDeep,
+    textAlign: 'center',
   },
   card: {
     backgroundColor: knotTheme.surface,
-    borderRadius: 20,
+    borderRadius: knotRadius.xl,
     padding: 18,
     borderWidth: 1,
     borderColor: knotTheme.border,
@@ -430,57 +553,76 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 8,
+  },
+  titleWithIcon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  badgeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     color: knotTheme.plumDeep,
   },
   categoryPill: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: knotTheme.plum,
+    backgroundColor: knotTheme.plumTint,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: knotRadius.pill,
+    textTransform: 'capitalize',
+    overflow: 'hidden',
+  },
+  statusPill: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: knotTheme.coralInk,
     backgroundColor: knotTheme.coralTint,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 999,
-    textTransform: 'capitalize',
+    borderRadius: knotRadius.pill,
     overflow: 'hidden',
+  },
+  promptWrap: {
+    borderLeftWidth: 3,
+    borderLeftColor: knotTheme.coral,
+    paddingLeft: 12,
+    paddingVertical: 2,
   },
   questionPrompt: {
     fontSize: 18,
     lineHeight: 26,
-    fontWeight: '600',
+    fontWeight: '700',
     color: knotTheme.textPrimary,
   },
   formWrap: {
     gap: 10,
   },
+  inputLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: knotTheme.plumDeep,
+  },
   textarea: {
-    minHeight: 96,
+    minHeight: 100,
     textAlignVertical: 'top',
     borderWidth: 1,
     borderColor: knotTheme.borderStrong,
     borderRadius: 14,
     padding: 14,
     fontSize: 15,
+    lineHeight: 22,
     color: knotTheme.textPrimary,
     backgroundColor: knotTheme.surfaceMuted,
-  },
-  primaryButton: {
-    backgroundColor: knotTheme.plum,
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    color: knotTheme.surface,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  disabledButton: {
-    opacity: 0.6,
   },
   answersWrap: {
     gap: 10,
@@ -495,7 +637,7 @@ const styles = StyleSheet.create({
   },
   partnerAnswerBox: {
     backgroundColor: knotTheme.coralTint,
-    borderColor: knotTheme.borderStrong,
+    borderColor: knotTheme.coralSoftBorder,
   },
   answerAuthor: {
     fontSize: 12,
@@ -509,23 +651,34 @@ const styles = StyleSheet.create({
   },
   reactionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
-    marginTop: 4,
+    marginTop: 6,
   },
   reactionChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 36,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: knotRadius.pill,
     backgroundColor: knotTheme.surface,
     borderWidth: 1,
     borderColor: knotTheme.border,
   },
   reactionChipSelected: {
     borderColor: knotTheme.coral,
-    backgroundColor: knotTheme.surfaceMuted,
+    backgroundColor: knotTheme.surfaceWarm,
   },
-  reactionText: {
-    fontSize: 16,
+  reactionLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: knotTheme.plum,
+  },
+  reactionLabelSelected: {
+    color: knotTheme.coralInk,
+    fontWeight: '700',
   },
   lockedBox: {
     backgroundColor: knotTheme.surfaceMuted,
@@ -536,6 +689,11 @@ const styles = StyleSheet.create({
     borderColor: knotTheme.borderStrong,
     gap: 4,
   },
+  lockedTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   lockedTitle: {
     fontSize: 14,
     fontWeight: '700',
@@ -543,10 +701,7 @@ const styles = StyleSheet.create({
   },
   lockedSubtitle: {
     fontSize: 13,
+    lineHeight: 19,
     color: knotTheme.textSecondary,
-  },
-  errorText: {
-    fontSize: 13,
-    color: knotTheme.danger,
   },
 });

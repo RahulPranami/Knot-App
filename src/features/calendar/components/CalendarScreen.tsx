@@ -22,6 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppTabHeader } from '@/components/AppTabHeader';
 import { KnotBottomSheet } from '@/components/KnotBottomSheet';
 import { KnotIcon } from '@/components/KnotIcon';
+import { KnotButton, KnotEmptyState, KnotFeedbackBanner } from '@/components/KnotPrimitives';
 import { KnotSkeletonCard } from '@/components/KnotSkeleton';
 import {
   formatSupabaseError,
@@ -515,15 +516,22 @@ export function CalendarScreen() {
                 })}
               </ScrollView>
 
-              <Pressable style={styles.addButton} onPress={openCreateSheet}>
-                <Text style={styles.addButtonText}>+ Event</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add new calendar event"
+                style={({ pressed }) => [styles.addButton, pressed && { opacity: 0.88, transform: [{ scale: 0.97 }] }]}
+                onPress={openCreateSheet}>
+                <KnotIcon name="plus" size={15} color={knotTheme.surface} />
+                <Text style={styles.addButtonText}>Event</Text>
               </Pressable>
             </View>
 
             <View style={styles.gridCard}>
               <View style={styles.gridHeader}>
                 <Pressable
-                  style={styles.monthNavBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous month"
+                  style={({ pressed }) => [styles.monthNavBtn, pressed && { opacity: 0.75 }]}
                   onPress={() =>
                     setMonthCursor((prev) =>
                       prev.month === 0
@@ -531,11 +539,13 @@ export function CalendarScreen() {
                         : { year: prev.year, month: prev.month - 1 },
                     )
                   }>
-                  <Text style={styles.monthNavText}>‹</Text>
+                  <KnotIcon name="chevron-left" size={18} color={knotTheme.plum} />
                 </Pressable>
                 <Text style={styles.gridTitle}>{monthLabel}</Text>
                 <Pressable
-                  style={styles.monthNavBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Next month"
+                  style={({ pressed }) => [styles.monthNavBtn, pressed && { opacity: 0.75 }]}
                   onPress={() =>
                     setMonthCursor((prev) =>
                       prev.month === 11
@@ -543,7 +553,7 @@ export function CalendarScreen() {
                         : { year: prev.year, month: prev.month + 1 },
                     )
                   }>
-                  <Text style={styles.monthNavText}>›</Text>
+                  <KnotIcon name="chevron-right" size={18} color={knotTheme.plum} />
                 </Pressable>
               </View>
 
@@ -586,23 +596,43 @@ export function CalendarScreen() {
                 })}
               </View>
 
+              <View style={styles.legendRow}>
+                <View style={styles.legendItem}>
+                  <View style={[styles.dot, { backgroundColor: knotTheme.coral }]} />
+                  <Text style={styles.legendText}>You</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.dot, { backgroundColor: knotTheme.plum }]} />
+                  <Text style={styles.legendText}>{partnerName}</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.dot, { backgroundColor: knotTheme.coralInk }]} />
+                  <Text style={styles.legendText}>Cycle</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.dot, { backgroundColor: knotTheme.success }]} />
+                  <Text style={styles.legendText}>Fertile</Text>
+                </View>
+              </View>
+
               {selectedDay ? (
-                <Pressable onPress={() => setSelectedDay(null)}>
+                <Pressable hitSlop={knotHitSlop} onPress={() => setSelectedDay(null)}>
                   <Text style={styles.clearDayText}>Showing {selectedDay} · Tap to show all dates</Text>
                 </Pressable>
               ) : null}
-              {calendarFeedback ? <Text style={styles.feedbackText}>{calendarFeedback}</Text> : null}
+              {calendarFeedback ? <KnotFeedbackBanner tone="success" message={calendarFeedback} /> : null}
             </View>
 
             {listQuery.isLoading ? (
               <KnotSkeletonCard lines={2} />
             ) : events.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyTitle}>No events yet</Text>
-                <Text style={styles.mutedText}>
-                  Add date nights, anniversaries, or reminders — both of you see updates in realtime.
-                </Text>
-              </View>
+              <KnotEmptyState
+                icon="calendar"
+                title={selectedDay ? `No plans on ${selectedDay}` : 'No events yet'}
+                description="Add date nights, anniversaries, or reminders — both of you see updates in realtime."
+                actionLabel="Add event"
+                onAction={openCreateSheet}
+              />
             ) : (
               events.map((item) => {
                 const isMine = item.created_by === userId;
@@ -668,17 +698,21 @@ export function CalendarScreen() {
         title={editingEventId ? 'Edit calendar event' : 'New calendar event'}
         onDismiss={() => setIsAddOpen(false)}>
         <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
+          <Text style={styles.label}>Title</Text>
           <TextInput
             style={styles.input}
-            placeholder="Title (e.g., Dinner date)"
+            accessibilityLabel="Event title"
+            placeholder="e.g., Dinner date"
             placeholderTextColor={knotTheme.textMuted}
             value={title}
             onChangeText={setTitle}
           />
 
+          <Text style={styles.label}>Date (YYYY-MM-DD)</Text>
           <TextInput
             style={styles.input}
-            placeholder="Date (YYYY-MM-DD)"
+            accessibilityLabel="Event date"
+            placeholder="YYYY-MM-DD"
             placeholderTextColor={knotTheme.textMuted}
             value={eventDate}
             onChangeText={setEventDate}
@@ -694,13 +728,17 @@ export function CalendarScreen() {
           </View>
 
           {!allDay ? (
-            <TextInput
-              style={styles.input}
-              placeholder="Start time (e.g., 19:30)"
-              placeholderTextColor={knotTheme.textMuted}
-              value={startTime}
-              onChangeText={setStartTime}
-            />
+            <>
+              <Text style={styles.label}>Start time</Text>
+              <TextInput
+                style={styles.input}
+                accessibilityLabel="Start time"
+                placeholder="e.g., 19:30"
+                placeholderTextColor={knotTheme.textMuted}
+                value={startTime}
+                onChangeText={setStartTime}
+              />
+            </>
           ) : null}
 
           <Text style={styles.label}>Type</Text>
@@ -741,36 +779,41 @@ export function CalendarScreen() {
             </>
           ) : null}
 
+          <Text style={styles.label}>Location (optional)</Text>
           <TextInput
             style={styles.input}
-            placeholder="Location (optional)"
+            accessibilityLabel="Location"
+            placeholder="Restaurant, park, or video link"
             placeholderTextColor={knotTheme.textMuted}
             value={location}
             onChangeText={setLocation}
           />
 
+          <Text style={styles.label}>Notes (optional)</Text>
           <TextInput
             style={styles.input}
-            placeholder="Notes (optional)"
+            accessibilityLabel="Notes"
+            placeholder="Details or reminders"
             placeholderTextColor={knotTheme.textMuted}
             value={description}
             onChangeText={setDescription}
           />
 
-          {formError ? <Text style={styles.errorText}>{formError}</Text> : null}
+          {formError ? <KnotFeedbackBanner tone="error" message={formError} /> : null}
 
-          <Pressable
-            style={[styles.primaryButton, (createEvent.isPending || updateEvent.isPending) && styles.disabledButton]}
-            disabled={createEvent.isPending || updateEvent.isPending}
-            onPress={handleSave}>
-            <Text style={styles.primaryButtonText}>
-              {createEvent.isPending || updateEvent.isPending
+          <KnotButton
+            label={
+              createEvent.isPending || updateEvent.isPending
                 ? 'Saving...'
                 : editingEventId
                   ? 'Save changes'
-                  : 'Save event'}
-            </Text>
-          </Pressable>
+                  : 'Save event'
+            }
+            icon="check"
+            variant="primary"
+            loading={createEvent.isPending || updateEvent.isPending}
+            onPress={handleSave}
+          />
         </ScrollView>
       </KnotBottomSheet>
     </SafeAreaView>
@@ -816,12 +859,15 @@ const styles = StyleSheet.create({
     color: knotTheme.surface,
   },
   addButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
     backgroundColor: knotTheme.coralButton,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    minHeight: 42,
-    justifyContent: 'center',
+    minHeight: 44,
   },
   addButtonText: {
     color: knotTheme.surface,
@@ -1083,6 +1129,25 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 999,
+  },
+  legendRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 14,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: knotTheme.border,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  legendText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: knotTheme.textSecondary,
   },
   clearDayText: {
     fontSize: 12,

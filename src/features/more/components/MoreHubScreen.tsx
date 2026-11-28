@@ -6,62 +6,89 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppTabHeader } from '@/components/AppTabHeader';
-import { KnotIcon } from '@/components/KnotIcon';
+import { KnotIcon, type KnotIconName } from '@/components/KnotIcon';
+import { KnotButton, KnotFeedbackBanner } from '@/components/KnotPrimitives';
 import { useDailyConnection } from '@/features/connect/api/useDailyConnection';
 import { useCoupleConnection } from '@/features/couple/api/useCoupleConnection';
 import { PartnerLinkingCard } from '@/features/couple/components/PartnerLinkingCard';
 import { evaluateBondGuidance, type PetMood } from '@/lib/bondEngine';
 import { isNativeAndroidWidgetAvailable, syncAndroidWidget } from '@/lib/knotWidget';
 import { useSupabaseClient } from '@/lib/supabase';
-import { knotTabularNumbers, knotTheme } from '@/lib/theme';
+import { knotRadius, knotShadow, knotTabularNumbers, knotTheme } from '@/lib/theme';
 
-const MODULE_LINKS: { id: string; title: string; subtitle: string; href: Href }[] = [
+interface ModuleLinkItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  href: Href;
+  icon: KnotIconName;
+  tint: string;
+}
+
+const CONNECTION_MODULES: ModuleLinkItem[] = [
   {
     id: 'bond',
     title: 'Bond World & Pet',
-    subtitle: 'Interactive house/tree scene, 8-signal score & pet onboarding',
+    subtitle: 'Interactive house, tree, 8-signal score & pet care',
     href: '/modules/bond',
-  },
-  {
-    id: 'finance',
-    title: 'Shared Finance',
-    subtitle: 'Expenses, split balance & 9 seeded categories',
-    href: '/modules/finance',
-  },
-  {
-    id: 'conflict',
-    title: 'Conflict Repair',
-    subtitle: 'Cooldown timer, 3-step prompts & pattern tracking',
-    href: '/modules/conflict',
+    icon: 'home',
+    tint: '#FFE4E8',
   },
   {
     id: 'spark',
     title: 'Spark & Romance',
     subtitle: 'Love notes, challenges & matched wish list',
     href: '/modules/spark',
+    icon: 'heart',
+    tint: '#FCE7F3',
+  },
+  {
+    id: 'conflict',
+    title: 'Conflict Repair',
+    subtitle: 'Cooldown timer, 3-step prompts & calm resolution',
+    href: '/modules/conflict',
+    icon: 'shield',
+    tint: '#F5E6EE',
+  },
+];
+
+const LIFE_MODULES: ModuleLinkItem[] = [
+  {
+    id: 'finance',
+    title: 'Shared Finance',
+    subtitle: 'Expenses, split balance, budgets & savings goals',
+    href: '/modules/finance',
+    icon: 'wallet',
+    tint: '#FDF2F8',
   },
   {
     id: 'ldr',
     title: 'LDR Toolkit',
     subtitle: 'Meetup countdown & dual-timezone call window',
     href: '/modules/ldr',
+    icon: 'plane',
+    tint: '#F3E8FF',
   },
   {
     id: 'cycle',
     title: 'Cycle Tracker',
     subtitle: 'Predictions, logs & opt-in partner sharing',
     href: '/modules/cycle',
+    icon: 'moon',
+    tint: '#FFE4E8',
   },
   {
     id: 'health',
     title: 'Health & Permissions',
-    subtitle: '17-section permissions, vitals & emergency card',
+    subtitle: '17-section vault, vitals & emergency QR card',
     href: '/modules/health',
+    icon: 'activity',
+    tint: '#ECFDF5',
   },
 ];
 
 /**
- * More hub tab with all Phase 2/3 modules, Android widget preview/sync, and profile access.
+ * More hub tab with grouped Phase 2/3 modules, Android widget preview/sync, and account controls.
  */
 export function MoreHubScreen() {
   const { signOut } = useClerk();
@@ -160,6 +187,33 @@ export function MoreHubScreen() {
     );
   };
 
+  const renderModuleGroup = (label: string, items: ModuleLinkItem[]) => (
+    <View style={styles.groupWrap}>
+      <Text style={styles.groupLabel}>{label}</Text>
+      <View style={[styles.card, knotShadow.card]}>
+        {items.map((item, idx) => (
+          <Fragment key={item.id}>
+            {idx > 0 ? <View style={styles.divider} /> : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${item.title}. ${item.subtitle}`}
+              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+              onPress={() => router.push(item.href)}>
+              <View style={[styles.moduleIconBadge, { backgroundColor: item.tint }]}>
+                <KnotIcon name={item.icon} size={18} color={knotTheme.plumDeep} />
+              </View>
+              <View style={styles.rowCopy}>
+                <Text style={styles.rowTitle}>{item.title}</Text>
+                <Text style={styles.mutedText}>{item.subtitle}</Text>
+              </View>
+              <KnotIcon name="chevron-right" size={16} color={knotTheme.textMuted} />
+            </Pressable>
+          </Fragment>
+        ))}
+      </View>
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'left']}>
       <AppTabHeader title="More" subtitle="Space & modules" />
@@ -167,98 +221,93 @@ export function MoreHubScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <PartnerLinkingCard />
 
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Knot features</Text>
-          {MODULE_LINKS.map((item, idx) => (
-            <Fragment key={item.id}>
-              {idx > 0 ? <View style={styles.divider} /> : null}
-              <Pressable
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.row, pressed && { opacity: 0.72 }]}
-                onPress={() => router.push(item.href)}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={styles.rowTitle}>{item.title}</Text>
-                  <Text style={styles.mutedText}>{item.subtitle}</Text>
-                </View>
-                <Text style={styles.chevron}>›</Text>
-              </Pressable>
-            </Fragment>
-          ))}
-        </View>
+        {renderModuleGroup('Connection & rituals', CONNECTION_MODULES)}
+        {renderModuleGroup('Shared life & wellness', LIFE_MODULES)}
 
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>4 Android Home Screen Widgets</Text>
-          <Text style={styles.mutedText}>
-            Native status:{' '}
-            {isNativeAndroidWidgetAvailable()
-              ? 'Active — long-press Home Screen -> Widgets -> Knot (Daily, Pet, Meetup, Note)'
-              : 'Requires native APK rebuild to pin to home screen'}
-          </Text>
-
-          <View style={styles.widgetPreview}>
-            <View style={styles.widgetHeader}>
-              <Text style={styles.widgetTitle}>{widgetSnapshot.title}</Text>
-              <View style={styles.widgetStreakPill}>
-                <KnotIcon name="flame" size={13} color={knotTheme.coralInk} filled />
-                <Text style={styles.widgetStreak}>{widgetSnapshot.streak}</Text>
-              </View>
-            </View>
-            <Text style={styles.widgetMood}>{widgetSnapshot.mood}</Text>
-            <Text style={styles.widgetPrompt} numberOfLines={2}>
-              {widgetSnapshot.prompt}
+        <View style={styles.groupWrap}>
+          <Text style={styles.groupLabel}>Home screen widgets</Text>
+          <View style={[styles.card, knotShadow.card]}>
+            <Text style={styles.sectionTitle}>4 Android Home Screen Widgets</Text>
+            <Text style={styles.mutedText}>
+              Native status:{' '}
+              {isNativeAndroidWidgetAvailable()
+                ? 'Active — long-press Home Screen -> Widgets -> Knot (Daily, Pet, Meetup, Note)'
+                : 'Requires native APK rebuild to pin to home screen'}
             </Text>
-          </View>
 
-          <View style={styles.widgetGrid}>
-            <View style={[styles.widgetPreview, styles.widgetHalf]}>
+            <View style={styles.widgetPreview}>
               <View style={styles.widgetHeader}>
-                <Text style={styles.widgetTitle}>{widgetSnapshot.petName}</Text>
-                <Text style={styles.widgetStreak}>{widgetSnapshot.treeLabel}</Text>
+                <Text style={styles.widgetTitle}>{widgetSnapshot.title}</Text>
+                <View style={styles.widgetStreakPill}>
+                  <KnotIcon name="flame" size={13} color={knotTheme.coralInk} filled />
+                  <Text style={styles.widgetStreak}>{widgetSnapshot.streak}</Text>
+                </View>
               </View>
+              <Text style={styles.widgetMood}>{widgetSnapshot.mood}</Text>
               <Text style={styles.widgetPrompt} numberOfLines={2}>
-                {widgetSnapshot.houseLabel}
+                {widgetSnapshot.prompt}
               </Text>
             </View>
 
-            <View style={[styles.widgetPreview, styles.widgetHalf]}>
-              <View style={styles.widgetHeader}>
-                <KnotIcon name="calendar" size={14} color={knotTheme.plum} />
-                <Text style={[styles.widgetMood, { flex: 1 }]} numberOfLines={1}>
-                  {widgetSnapshot.meetupHeadline}
+            <View style={styles.widgetGrid}>
+              <View style={[styles.widgetPreview, styles.widgetHalf]}>
+                <View style={styles.widgetHeader}>
+                  <Text style={styles.widgetTitle}>{widgetSnapshot.petName}</Text>
+                  <Text style={styles.widgetStreak}>{widgetSnapshot.treeLabel}</Text>
+                </View>
+                <Text style={styles.widgetPrompt} numberOfLines={2}>
+                  {widgetSnapshot.houseLabel}
                 </Text>
               </View>
-              <Text style={styles.widgetPrompt} numberOfLines={1}>
-                {widgetSnapshot.meetupSubline}
+
+              <View style={[styles.widgetPreview, styles.widgetHalf]}>
+                <View style={styles.widgetHeader}>
+                  <KnotIcon name="calendar" size={14} color={knotTheme.plum} />
+                  <Text style={[styles.widgetMood, { flex: 1 }]} numberOfLines={1}>
+                    {widgetSnapshot.meetupHeadline}
+                  </Text>
+                </View>
+                <Text style={styles.widgetPrompt} numberOfLines={1}>
+                  {widgetSnapshot.meetupSubline}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.widgetPreview}>
+              <View style={styles.widgetHeader}>
+                <KnotIcon name="heart" size={14} color={knotTheme.coral} filled />
+                <Text style={[styles.widgetMood, { flex: 1 }]}>{widgetSnapshot.noteSender}</Text>
+              </View>
+              <Text style={styles.widgetPrompt} numberOfLines={2}>
+                {widgetSnapshot.noteText}
               </Text>
             </View>
-          </View>
 
-          <View style={styles.widgetPreview}>
-            <View style={styles.widgetHeader}>
-              <KnotIcon name="heart" size={14} color={knotTheme.coral} filled />
-              <Text style={[styles.widgetMood, { flex: 1 }]}>{widgetSnapshot.noteSender}</Text>
-            </View>
-            <Text style={styles.widgetPrompt} numberOfLines={2}>
-              {widgetSnapshot.noteText}
-            </Text>
+            <KnotButton
+              label="Sync all 4 Android widgets now"
+              icon="refresh"
+              variant="secondary"
+              onPress={handleSyncWidget}
+            />
+            {widgetNotice ? <KnotFeedbackBanner tone="success" message={widgetNotice} /> : null}
           </View>
-
-          <Pressable style={styles.secondaryButton} onPress={handleSyncWidget}>
-            <Text style={styles.secondaryButtonText}>Sync all 4 Android widgets now</Text>
-          </Pressable>
-          {widgetNotice ? <Text style={styles.noticeText}>{widgetNotice}</Text> : null}
         </View>
 
-        <View style={styles.card}>
+        <View style={[styles.card, knotShadow.card]}>
           <Text style={styles.sectionTitle}>Account &amp; security</Text>
-          <Pressable style={styles.primaryButton} onPress={() => router.push('/profile/hub')}>
-            <Text style={styles.primaryButtonText}>Open Profile &amp; security</Text>
-          </Pressable>
+          <KnotButton
+            label="Open Profile & security"
+            icon="shield"
+            variant="primary"
+            onPress={() => router.push('/profile/hub')}
+          />
         </View>
 
-        <Pressable style={styles.dangerButton} onPress={() => void signOut()}>
-          <Text style={styles.dangerButtonText}>Sign out</Text>
-        </Pressable>
+        <KnotButton
+          label="Sign out"
+          variant="danger"
+          onPress={() => void signOut()}
+        />
       </ScrollView>
     </SafeAreaView>
   );
@@ -271,11 +320,23 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 20,
+    paddingBottom: 28,
     gap: 16,
+  },
+  groupWrap: {
+    gap: 8,
+  },
+  groupLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+    color: knotTheme.textSecondary,
+    paddingHorizontal: 4,
   },
   card: {
     backgroundColor: knotTheme.surface,
-    borderRadius: 18,
+    borderRadius: knotRadius.xl,
     padding: 18,
     borderWidth: 1,
     borderColor: knotTheme.border,
@@ -283,7 +344,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     color: knotTheme.plumDeep,
   },
   mutedText: {
@@ -298,17 +359,31 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 56,
     paddingVertical: 8,
-    gap: 10,
+    gap: 12,
+    borderRadius: 12,
+  },
+  rowPressed: {
+    opacity: 0.78,
+  },
+  moduleIconBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: knotTheme.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowCopy: {
+    flex: 1,
+    gap: 2,
   },
   rowTitle: {
     fontSize: 15,
     fontWeight: '700',
     color: knotTheme.textPrimary,
-  },
-  chevron: {
-    fontSize: 22,
-    color: knotTheme.textMuted,
   },
   widgetPreview: {
     backgroundColor: knotTheme.background,
@@ -359,47 +434,5 @@ const styles = StyleSheet.create({
   widgetPrompt: {
     fontSize: 12,
     color: knotTheme.textSecondary,
-  },
-  noticeText: {
-    fontSize: 12,
-    color: knotTheme.success,
-    fontWeight: '600',
-  },
-  primaryButton: {
-    backgroundColor: knotTheme.plum,
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    color: knotTheme.surface,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  secondaryButton: {
-    borderWidth: 1,
-    borderColor: knotTheme.borderStrong,
-    backgroundColor: knotTheme.surfaceMuted,
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  secondaryButtonText: {
-    color: knotTheme.plumDeep,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  dangerButton: {
-    borderWidth: 1,
-    borderColor: knotTheme.dangerBorder,
-    backgroundColor: knotTheme.dangerBg,
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: 'center',
-  },
-  dangerButtonText: {
-    color: knotTheme.danger,
-    fontSize: 15,
-    fontWeight: '600',
   },
 });
